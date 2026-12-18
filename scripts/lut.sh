@@ -100,18 +100,21 @@ BVBAK=$BAKDIR/bv12_orig.bin
 ORD=$PD/order                   # 库顺序 + 收藏
 CV=$PD/cv                       # .cube → native 转换缓存（混合时反复用同一张）
 
-# 工具查找：优先随包安装的 $TD，其次手工部署的 /mnt/mmc/lut
-pick_tool() {
-    for d in "$TD" /mnt/mmc/lut; do
-        [ -x "$d/$1" ] && { echo "$d/$1"; return 0; }
-    done
-    return 1
+# 工具查找：优先随包安装的 $TD，其次手工部署的 /mnt/mmc/lut（纯内建零 fork）
+pick_tool_var() {
+    _var=$1; _bin=$2; _found=
+    if [ -x "$TD/$_bin" ]; then
+        _found=$TD/$_bin
+    elif [ -x "/mnt/mmc/lut/$_bin" ]; then
+        _found=/mnt/mmc/lut/$_bin
+    fi
+    eval "$_var=\$_found"
 }
-SLOTW=$(pick_tool nx_slotwrite.arm)
-REGT=$(pick_tool nx_regtabwrite.arm)
-CUBE=$(pick_tool cube2lut.arm)
-MIX=$(pick_tool lutmix.arm)
-KICK=$(pick_tool nx_lutload.arm)
+pick_tool_var SLOTW nx_slotwrite.arm
+pick_tool_var REGT  nx_regtabwrite.arm
+pick_tool_var CUBE  cube2lut.arm
+pick_tool_var MIX   lutmix.arm
+pick_tool_var KICK  nx_lutload.arm
 
 die() { echo "ERR $*"; exit 1; }
 
@@ -144,12 +147,15 @@ reg_table() {
     fi
 }
 
-# 关机取证（15.1 debug）：每次落地/还原往 SD 记一行，和 pwrlog.sh 的时间轴对齐。
-# 没装 pwrlog.sh 就静默跳过，绝不因为日志影响 apply。
+# 关机取证：默认仅记入 tmpfs（零 fork、零 SD 卡写入，热切不拖慢）；
+# 仅在显式开启 METOL_PWRLOG_LUT=1 或存在 /mnt/mmc/nx-ks/pwrlog.enable 时才追加到 SD 卡 pwrlog。
 plog() {
-    [ -x "$D/pwrlog.sh" ] || return 0
-    # 8>&-：pwrlog 的 boot/start 会 setsid 常驻，别让它继承 LUT 锁
-    sh "$D/pwrlog.sh" note "LUT $*" >/dev/null 2>&1 8>&- || :
+    [ -d "$ST" ] && printf '%s\n' "$*" >> "$ST/trace.log" 2>/dev/null
+    if [ "${METOL_PWRLOG_LUT:-0}" = 1 ] || [ -f /mnt/mmc/nx-ks/pwrlog.enable ]; then
+        [ -x "$D/pwrlog.sh" ] || return 0
+        # 8>&-：pwrlog 的 boot/start 会 setsid 常驻，别让它继承 LUT 锁
+        sh "$D/pwrlog.sh" note "LUT $*" >/dev/null 2>&1 8>&- || :
+    fi
 }
 
 # ---------- 分段计时（NX_TIMING=1 才输出；默认零开销） ----------
@@ -243,52 +249,68 @@ valid_name() {
 }
 
 # 重建 order：已登记且仍存在的保持顺序与星标，新文件按名字追加，消失的丢弃。
+# 单次 awk 完成过滤/排序/合并 + cmp -s 判变（从 14 个外部进程压至 3 个）。
 order_sync() {
     [ -d "$LAB" ] || return 0
-    $BB mkdir -p "$ST" "$PD" || return 1
+    [ -d "$ST" ] || $BB mkdir -p "$ST" || return 1
+    [ -d "$PD" ] || $BB mkdir -p "$PD" || return 1
     nx_recover "$ORD" || return 1
     $BB ls "$LAB" > "$ST/.ls" 2>/dev/null || return 1
-    $BB grep -E '\.(cube|bin)$' "$ST/.ls" \
-        | $BB sed 's/\.[^.]*$//' | $BB grep -v '^_' | $BB sort -u > "$ST/.names"
-    $BB rm -f "$ST/.ls"
     if [ -s "$ORD" ]; then
         $BB awk '
-            FILENAME==ARGV[1] { have[$0]=1; next }
-            { k=$0; sub(/^\*/,"",k)
-              if (!(k in have) || (k in seen)) next
-              seen[k]=1; print }
-        ' "$ST/.names" "$ORD" > "$ST/.order.1"
-        $BB awk '
-            FILENAME==ARGV[1] { k=$0; sub(/^\*/,"",k); seen[k]=1; next }
-            { if (($0 in seen) || ($0 ~ /^_/)) next; print }
-        ' "$ST/.order.1" "$ST/.names" > "$ST/.order.new"
-        $BB cat "$ST/.order.new" >> "$ST/.order.1"
-        $BB rm -f "$ST/.order.new"
+            FILENAME==ARGV[1] {
+                if ($0 ~ /\.(cube|bin)$/) {
+                    sub(/\.[^.]*$/, "")
+                    if ($0 != "" && substr($0,1,1) != "_") have[$0]=1
+                }
+                next
+            }
+            {
+                k=$0; sub(/^\*/, "", k)
+                if (!(k in have) || (k in seen)) next
+                seen[k]=1
+                print
+            }
+            END {
+                n=0
+                for (k in have) if (!(k in seen)) rest[++n]=k
+                for (i=2; i<=n; i++) {
+                    v=rest[i]; j=i-1
+                    while (j>=1 && rest[j] > v) { rest[j+1]=rest[j]; j-- }
+                    rest[j+1]=v
+                }
+                for (i=1; i<=n; i++) print rest[i]
+            }
+        ' "$ST/.ls" "$ORD" > "$ST/.order.1"
     else
-        : > "$ST/.order.1"
-        while IFS= read -r n; do
-            [ -n "$n" ] && printf '%s\n' "$n" >> "$ST/.order.1"
-        done < "$ST/.names"
+        $BB awk '
+            /\.(cube|bin)$/ {
+                sub(/\.[^.]*$/, "")
+                if ($0 != "" && substr($0,1,1) != "_") have[$0]=1
+            }
+            END {
+                n=0
+                for (k in have) rest[++n]=k
+                for (i=2; i<=n; i++) {
+                    v=rest[i]; j=i-1
+                    while (j>=1 && rest[j] > v) { rest[j+1]=rest[j]; j-- }
+                    rest[j+1]=v
+                }
+                for (i=1; i<=n; i++) print rest[i]
+            }
+        ' "$ST/.ls" > "$ST/.order.1"
     fi
-    # ★ 内容没变就绝对不落盘。面板每次打开 LUT 列表都会跑 order_sync，
-    #   原来无条件 `mv -f` 覆盖 order —— 那是 state 目录里 556 个 order-N
-    #   副本（一次 chkdsk 批量改名的结果）的直接来源。
-    old=
-    [ -f "$ORD" ] && { old=$($BB md5sum < "$ORD" 2>/dev/null); old=${old%% *}; }
-    new=$($BB md5sum < "$ST/.order.1" 2>/dev/null); new=${new%% *}
-    if [ -n "${old:-}" ] && [ "$old" = "$new" ]; then
+    $BB rm -f "$ST/.ls"
+    # ★ 内容没变就绝对不落盘（cmp -s 零 md5 哈希开销）。
+    if [ -f "$ORD" ] && $BB cmp -s "$ORD" "$ST/.order.1" 2>/dev/null; then
         $BB rm -f "$ST/.order.1"
     elif [ ! -s "$ST/.order.1" ]; then
-        # 空库：写一个 0 字节 order 没有意义（读侧本来就按「无 order」处理），
-        # 反而多一次目录项增删。直接删掉。
-        nx_remove "$ORD" || return 1
+        $BB rm -f "$ST/.order.1"
+        [ ! -e "$ORD" ] || nx_remove "$ORD" || return 1
     else
-        # ★ 这里原来是 `mv -f "$ST/.order.1" "$ORD"` —— 源在 tmpfs、目标在
-        #   exFAT，是跨文件系统的 rename+copy，中途掉电就留下半截 order。
-        nx_put "$ST/.order.1" "$ORD" || return 1
+        nx_put "$ST/.order.1" "$ORD" || { $BB rm -f "$ST/.order.1"; return 1; }
         $BB rm -f "$ST/.order.1" 2>/dev/null
     fi
-    $BB rm -f "$ST/.names"
     return 0
 }
 
@@ -559,7 +581,8 @@ list)
         [ -d "$VLAB" ] || exit 0
         for f in "$VLAB"/*.bin; do
             [ -f "$f" ] || continue
-            k=$(basename "$f" .bin)
+            k=${f##*/}
+            k=${k%.bin}
             case "$k" in _*) continue;; esac
             echo "$k"
         done
@@ -598,13 +621,15 @@ fav)
     if order_has "*$name"; then
         # 取消收藏：去掉星标，留在原位（不做位置回弹，用户调过的顺序不被打乱）
         $BB awk -v k="$name" '{ if ($0 == "*" k) print k; else print }' "$ORD" > "$ST/.o"
-        nx_swap "$ST/.o" "$ORD" || die "cannot update order"
+        nx_put "$ST/.o" "$ORD" || { $BB rm -f "$ST/.o"; die "cannot update order"; }
+        $BB rm -f "$ST/.o" 2>/dev/null
         echo "OK unfav $name"
     else
         # 新收藏 = 排到最前（收藏是「前排」语义，不是筛选维度）
         $BB awk -v k="$name" 'BEGIN { print "*" k }
                               { if ($0 == k || $0 == "*" k) next; print }' "$ORD" > "$ST/.o"
-        nx_swap "$ST/.o" "$ORD" || die "cannot update order"
+        nx_put "$ST/.o" "$ORD" || { $BB rm -f "$ST/.o"; die "cannot update order"; }
+        $BB rm -f "$ST/.o" 2>/dev/null
         echo "OK fav $name"
     fi
     ;;
@@ -630,7 +655,8 @@ move)
             for (i=1;i<=NR;i++) print line[i]
         }
     ' "$ORD" > "$ST/.o"
-    nx_swap "$ST/.o" "$ORD" || die "cannot update order"
+    nx_put "$ST/.o" "$ORD" || { $BB rm -f "$ST/.o"; die "cannot update order"; }
+    $BB rm -f "$ST/.o" 2>/dev/null
     echo "OK moved $name $dir"
     ;;
 
