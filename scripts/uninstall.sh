@@ -69,7 +69,7 @@ fi
 [ -x "$DIR/pwrlog.sh" ] && sh "$DIR/pwrlog.sh" stop >/dev/null 2>&1
 [ -x "$DIR/lut_video.sh" ] && sh "$DIR/lut_video.sh" off >/dev/null 2>&1
 for p in keyscan mod_gui mod_lapse nx-rc.sh onscreen_rc onscreen_ov \
-         onscreen_235 nx-remote-controller-daemon nx-input-injector \
+         onscreen_235 nx-hist nx-eshutter-sound nx-remote-controller-daemon nx-input-injector \
          xev-nx telnetd tcpsvd ftpd focus_stack focus_buttons \
          popup_entry thumb-cgi push-cgi dropbear nxui.arm nx_lutload.arm \
          nxl-wifi-server nxl-wifi-radio nxl-gamma-reload.arm nxl-gamma-life.arm \

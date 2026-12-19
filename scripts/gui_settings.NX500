@@ -1,4 +1,5 @@
 checkbox|静音快门|rolling_shutter.sh
+checkbox|有声电子快门|eshutter_sound.sh
 checkbox|禁用菜单键|z_button.sh
 
 checkbox|开机重新对焦|refocus.sh

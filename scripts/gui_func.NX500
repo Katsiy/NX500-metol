@@ -2,6 +2,7 @@ button|变焦缩放|zoomzoom.sh
 
 button|HDR|1HDR.sh
 
+checkbox|实时直方图|hist.sh
 
 button|返回|@/opt/usr/nx-ks/gui_ini.NX500
 button|取消|/opt/usr/nx-ks/gui_exit.sh
