@@ -236,11 +236,17 @@ class BackendHardeningTests(unittest.TestCase):
         out = r.stdout
         self.assertIn("scripts/pwfast.arm", out)
         self.assertIn("scripts/nx-rc/thumb/nxrange.arm", out)
+        self.assertIn("scripts/nx-hist", out)
+        self.assertIn("scripts/nx-eshutter-sound", out)
+        self.assertIn("scripts/nx-rc/nx-remote-controller-daemon", out)
         self.assertIn("metol-extensions/log117-reframe/payload.sha256", out)
         self.assertNotIn("metol-extensions/log117/", out)
         self.assertNotIn("metol-extensions/portrait6/", out)
         self.assertNotIn("metol-extensions/rvf-pc/", out)
         self.assertNotIn("scripts/nx-rc/wifi/src/", out)
+        self.assertNotIn("scripts/nx-rc/v2-src/", out)
+        self.assertNotIn("scripts/nx-hist-src/", out)
+        self.assertNotIn("scripts/nx-eshutter-sound-src/", out)
         self.assertNotIn("metol-extensions/rvf041/src/", out)
 
     def test_nxrange_arm_exact_slices_under_qemu(self):

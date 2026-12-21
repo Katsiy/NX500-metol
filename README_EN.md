@@ -9,14 +9,14 @@ An enhancement mod for the **Samsung NX500 / NX1** (Tizen / DRIMe5), built on th
 
 > 中文版见 [README.md](README.md)
 
-**Latest 1.15.12** — bilingual × two firmware variants, four packages per release:
+**Latest 1.15.13** — bilingual × two firmware variants, four packages per release:
 
 | Package | Target firmware | Notes |
 |---|---|---|
-| `Metol-1.15.12.zip` | **stock 1.12** (unmodified app / p7) | Chinese |
-| `Metol-1.15.12-EN.zip` | stock 1.12 | English menus / NXUI panel / README |
-| `Metol-1.15.12-reframe.zip` | **Reframe V1.53+ flashed** | Chinese, gamma closure rebuilt for the Reframe app fingerprint |
-| `Metol-1.15.12-reframe-EN.zip` | Reframe V1.53+ | English |
+| `Metol-1.15.13.zip` | **stock 1.12** (unmodified app / p7) | Chinese |
+| `Metol-1.15.13-EN.zip` | stock 1.12 | English menus / NXUI panel / README |
+| `Metol-1.15.13-reframe.zip` | **Reframe V1.53+ flashed** | Chinese, gamma closure rebuilt for the Reframe app fingerprint |
+| `Metol-1.15.13-reframe-EN.zip` | Reframe V1.53+ | English |
 
 ### Working with Reframe Firmware
 
@@ -25,13 +25,11 @@ Metol supports both **stock Samsung 1.12** and community **Reframe firmware (V1.
 - **Clean split of responsibilities**: Eye-AF (Portrait6 / EyeAF) and native menu hooks are now implemented directly in **Reframe firmware**, so as of 1.15.12 Metol **no longer bundles Portrait6/EyeAF** in release packages (reducing both zip size and camera internal flash usage). Metol focuses on the NXUI 3D LUT / FilmLab panel, `pwfast` rapid previews, V-Log curve controls, SSH, 5 GHz Wi-Fi, and high-speed wireless album downloads.
 - **Auto-detection & conflict guard**: if `/usr/lib/libnx500_native_features.so` exists, the camera runs Reframe — use the `-reframe` package; otherwise use the stock package. `install.sh` and `gamma-log117-install.sh` auto-detect the variant and reject mismatched closures (`VARIANT_MISMATCH`, logged to `/tmp/nx-ks-gamma.log`; a wrong choice cannot brick the camera). `reframe-color-check.sh` also verifies Reframe's native Picture Wizard LUT switch before Metol applies a LUT or FilmLab look.
 
-### Highlights in 1.15.12
+### Highlights in 1.15.13
 
-- **3D LUT hot-switch fast path & C tool upgrades**: consecutive look switches skip redundant registry table writes, cutting on-device switch latency from ~290 ms to **~150 ms (−48%)**; `nx_slotwrite.arm` / `nx_lutptr.arm` / `nx_lutload.arm` now use aligned 32-bit transfers and idle zero-hashing.
-- **FilmLab speedup & hardening**: ships the 6 KB `pwfast.arm` direct pusher (~74 ms vs ~400 ms `pwsend.arm`), replaces `filmlab.conf` sourcing with a safe key-value parser, and fixes `filmlab.sh check`, `wbdump`, and `recipelib.sh` (internal storage & CRLF support).
-- **Reframe installer & V-Log fixes**: fixes `install.sh` dispatching `log117-reframe`, `gamma-log117-install.sh` `VARIANT_MISMATCH` handling, `vlog.sh` auto-creating `/mnt/mmc/NXDEMO51/logs` and auto-initializing `usb-guard` state, and `preflight.sh` checking installed `$KS/gamma`.
-- **Wireless album & security hardening**: adds the 1.8 KB static `nxrange.arm` ($O(1)$ 64-bit `_llseek` range streamer for >2 GB 4K MP4s) and `.SRW` RAW downloads in `download-cgi`; hardens `push-cgi`, `capdtm-cgi`, and `thumb-cgi`; adds optional `pubkey_only` SSH mode; fixes `pwrlog.sh` rotation, `gen_menu.sh` NX1 detection, `nxui.sh` fresh-SD seeding, and `uninstall.sh` legacy rollback safety.
-- **Slimmer packages**: removes Portrait6, PC-only scripts, duplicate glibc copies, and C sources from release zips.
+- **Remote controller daemon v2 (`nx-remote-controller-daemon`)** (#5): 100% backward-compatible drop-in upgrade adding NEON-accelerated MJPEG live view (**17–21 fps** at 720×480, **21–25 fps** at 360×240), 26× zlib-compressed OSD mirror (fixing the original `osd.c` stack overflow), single-request JSON DCIM listing + zero-decode `.JPG`/`.SRW` RAW thumbnail & 1616×1080 preview slicing, plus `/api/v1/caps`, whitelisted HTTP LUT control, and validated time sync (ready for clients like [NXConnectForNX500](https://github.com/Katsiy/NXConnectForNX500)).
+- **Live Histogram & Audible Electronic Shutter** (#7): adds **Live Histogram ☑** (`nx-hist`, position persisted to `/mnt/mmc/nx-ks/hist.pos`) in Custom Func., and **Audible E-Shutter ☑** (`nx-eshutter-sound`, event-driven `inotify` daemon with custom `/mnt/mmc/nx-ks/shutter.ogg|wav` override, mutually exclusive with Silent Shutter) in Settings, across both CN & EN menus and install/uninstall cleanup.
+- **CGI / exFAT hardening & ARMv7 latency optimization** (#6): crash-safe `nx_put` for LUT fav/move on exFAT, tmpfs default trace logging and fewer forks (**−37%** on `lut.sh list/index`), hardened `push-cgi`/`dirlist-cgi`/`prewarm-cgi` (`set -f`, `readlink -f` containment, POST enforcement), opt-in boot `pwrlog` (`/mnt/mmc/nx-ks/pwrlog.enable`) with reduced boot overhead, and `EV_EV.sh`/`filmlab.sh`/`nx-rc.sh` fixes.
 
 ---
 
@@ -182,6 +180,7 @@ Six entries on the main page plus one status row. ★ = added by this project,
 | Resolutions → | see "Resolution mapping" |
 | Batch Rec | continuous recording in minute-sized batches, optionally with a hidden UI (`brec.sh`, upstream) |
 | HDR | five shutter steps (65 / 92 / 119 / 146 / 200) in M mode, five frames, **no in-camera merge** (`1HDR.sh`, upstream) |
+| Live Histogram ☑ | ★ real-time on-screen luma histogram overlay (`nx-hist`, position saved to `/mnt/mmc/nx-ks/hist.pos`) |
 | LUT Filter | ★ opens the NXUI LUT panel (same as EV+WiFi) |
 | V-Log Curve → | ★ camera-level gamma: V-Log toggle / restore stock / curve status / gate check (usually via **EV + AEL**) |
 | `Metol 版本` | version popup (`ver.sh`) |
@@ -201,7 +200,8 @@ Six entries on the main page plus one status row. ★ = added by this project,
 
 | Item | Function |
 |---|---|
-| Silent Shutter ☑ | electronic shutter `ADJUSTSHUTTERTYPE 0x750001` (`rolling_shutter.sh`, upstream) |
+| Silent Shutter ☑ | electronic shutter `ADJUSTSHUTTERTYPE 0x750001` (`rolling_shutter.sh`, upstream; mutually exclusive with Audible E-Shutter) |
+| Audible E-Shutter ☑ | ★ electronic shutter with synthesized shutter sound (`nx-eshutter-sound`, optional `/mnt/mmc/nx-ks/shutter.ogg\|wav`; mutually exclusive with Silent Shutter) |
 | OFF Menu Button ☑ | disables the MENU key's default OSD behaviour (`z_button.sh`, upstream) |
 | No Rec Limit ☑ | removes the recording time limit (`prefman 0xc2d9=1`, upstream) |
 | Refocus on Boot ☑ | refocus to the position stored before hibernation (`refocus.sh`, upstream) |

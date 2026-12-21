@@ -9,14 +9,14 @@ Samsung NX500 / NX1（Tizen / DRIMe5）增强固件 mod，基于社区上游
 
 > English version: [README_EN.md](README_EN.md)
 
-**最新 1.15.12** — 双语 × 双固件变体，每次发版四个包：
+**最新 1.15.13** — 双语 × 双固件变体，每次发版四个包：
 
 | 包 | 适用固件 | 说明 |
 |---|---|---|
-| `Metol-1.15.12.zip` | **原厂 1.12**（app / p7 未改装） | 中文包 |
-| `Metol-1.15.12-EN.zip` | 原厂 1.12 | 英文菜单 / 英文 NXUI 面板 / 英文 README |
-| `Metol-1.15.12-reframe.zip` | **已刷 Reframe V1.53+** | 中文包，gamma 闭包按 Reframe 的 app 指纹重建 |
-| `Metol-1.15.12-reframe-EN.zip` | 已刷 Reframe V1.53+ | 英文版 |
+| `Metol-1.15.13.zip` | **原厂 1.12**（app / p7 未改装） | 中文包 |
+| `Metol-1.15.13-EN.zip` | 原厂 1.12 | 英文菜单 / 英文 NXUI 面板 / 英文 README |
+| `Metol-1.15.13-reframe.zip` | **已刷 Reframe V1.53+** | 中文包，gamma 闭包按 Reframe 的 app 指纹重建 |
+| `Metol-1.15.13-reframe-EN.zip` | 已刷 Reframe V1.53+ | 英文版 |
 
 ### 与 Reframe 固件配合使用
 
@@ -25,13 +25,11 @@ Metol 同时支持**三星原厂 1.12 固件**与社区的 **Reframe 固件（V1
 - **分工清晰**：眼控对焦（Portrait6 / EyeAF）与部分原生菜单能力现已由 **Reframe 固件**在底层直接实现，因此 Metol 自 1.15.12 起**不再在发行包中重复携带 Portrait6/EyeAF**，大幅缩减安装包与机身 p14 占用；Metol 专注提供 NXUI 3D LUT / FilmLab 面板、V-Log 曲线控制、快速直推、SSH、5G Wi-Fi 与无线相册下载等上层增强能力。
 - **自动识别与防冲突**：机身存在 `/usr/lib/libnx500_native_features.so` 即视为 Reframe 固件，应使用 `-reframe` 包；否则用原厂包。`install.sh` 与 `gamma-log117-install.sh` 会自动判定固件变体并拒绝误装（`VARIANT_MISMATCH`，日志见 `/tmp/nx-ks-gamma.log`，选错不会砖）。同时 `reframe-color-check.sh` 会在应用 LUT / FilmLab 前只读校验 Reframe 原生画面向导 LUT 开关状态，防止两边同时写表冲突。
 
-### 1.15.12 重点改进
+### 1.15.13 重点改进
 
-- **3D LUT 热切快路径 + 底层工具升级**：同一会话内连续换表跳过重复登记表写入，实机切换延迟由 ~290 ms 降至 **~150 ms（−48%）**；`nx_slotwrite.arm` / `nx_lutptr.arm` / `nx_lutload.arm` 改 32-bit 原子读写与空闲零哈希，降低单核负载。
-- **FilmLab 提速与加固**：随包交付 6 KB 极速直推工具 `pwfast.arm`（7 维推送 ~74 ms vs 旧版 `pwsend.arm` ~400 ms）；`filmlab.conf` 改为安全键值解析（不再直接 `source`）；修复 `filmlab.sh check` / `wbdump` / `recipelib.sh`（支持内置存储与 CRLF）。
-- **Reframe 安装链与 V-Log 放行修复**：修复 `install.sh` 漏触发 `log117-reframe` 安装、`gamma-log117-install.sh` 变体判定与 `VARIANT_MISMATCH`、`vlog.sh` 自动创建 `/mnt/mmc/NXDEMO51/logs` 并自动初始化 `usb-guard` 私有状态、`preflight.sh` 改查机内 `$KS/gamma`。
-- **无线相册与安全加固**：新增 1.8 KB 静态工具 `nxrange.arm`（64 位 `_llseek` 零读放大分片，支持 >2 GB 4K 视频），`download-cgi` 放行 `.SRW` 原片下载；加固 `push-cgi` / `capdtm-cgi` / `thumb-cgi`（防路径与符号链接逃逸、支持可选 `.api-token`）；Dropbear 支持 `pubkey_only` 仅公钥模式；修复 `pwrlog.sh` 日志轮转、`gen_menu.sh` NX1 识别、`nxui.sh` 新卡种子兜底与 `uninstall.sh` 卸载安全回滚。
-- **发行包瘦身**：剔除 Portrait6、PC 端工具、重复 glibc 与 C 源码，单包体积显著减小。
+- **无线遥控守护进程升级 v2（`nx-remote-controller-daemon`）**（#5）：100% 向后兼容原 `/api/v1/*` 与 Web 遥控，新增 NEON 加速 MJPEG 实时取景（720×480 达 **17–21 fps**，360×240 达 **21–25 fps**）、26× zlib 压缩 OSD 镜像（修复原版 `osd.c` 栈溢出）、单请求 DCIM JSON 列表与零解码 `.JPG`/`.SRW` 缩略图/1616×1080 预览切片，以及 `/api/v1/caps`、白名单 HTTP LUT 控制与时间同步接口（适配 [NXConnectForNX500](https://github.com/Katsiy/NXConnectForNX500) 等客户端）。
+- **实时直方图 & 有声电子快门**（#7）：实用功能页新增 **实时直方图 ☑**（`nx-hist`，支持位置持久化 `/mnt/mmc/nx-ks/hist.pos`）；系统设置页新增 **有声电子快门 ☑**（`nx-eshutter-sound`，基于 `inotify` 零待机占用，与静音快门互斥，支持 `/mnt/mmc/nx-ks/shutter.ogg|wav` 自定义快门声）；同步覆盖中英文菜单与安装/卸载清理链。
+- **CGI / exFAT 安全加固与 ARMv7 延迟优化**（#6）：`lut.sh` 收藏/排序改用 exFAT 安全的 `nx_put`、默认轨迹日志走 tmpfs 减少 SD 写入，`lut.sh list/index` 提速 **37%**；`push-cgi`/`dirlist-cgi`/`prewarm-cgi` 禁通配符展开、校验 `readlink -f` 边界并强制 `POST`；`init.sh` 按需门控 `pwrlog`（`/mnt/mmc/nx-ks/pwrlog.enable`）并跳过冗余启动开销；`EV_EV.sh`/`filmlab.sh`/`nx-rc.sh` 细节修复与提速。
 
 Release 说明中英并列。
 
@@ -178,6 +176,7 @@ sh /opt/usr/nx-ks/nxui.sh diag       # 面板能不能用，一次看全
 | 远程保存 ☑ | 远程保存开关（`rem.sh`，配置 `remote.cfg`，上游） |
 | 变焦缩放 | 设延迟 → 拍一张 → 镜头回广角，做变焦爆发（`zoomzoom.sh`，上游） |
 | HDR | M 档五档快门（65 / 92 / 119 / 146 / 200）连拍 5 张，**机身不合成**，后期自己叠（`1HDR.sh`，上游） |
+| 实时直方图 ☑ | ★ 屏幕实时亮度直方图叠加（`nx-hist`，位置存 `/mnt/mmc/nx-ks/hist.pos`） |
 | LUT 滤镜 | ★ 直接进 NXUI 的 LUT 面板（等同 EV+WiFi） |
 | `Metol 版本` | 版本弹窗（`ver.sh`） |
 | 摄像模式 ☑ | 快门键变录像键（`camcorder_mode.sh` → `shutter_to_rec`，上游） |
@@ -223,7 +222,8 @@ sh /opt/usr/nx-ks/nxui.sh diag       # 面板能不能用，一次看全
 
 | 项 | 作用 |
 |---|---|
-| 静音快门 ☑ | 电子快门 `ADJUSTSHUTTERTYPE 0x750001`（`rolling_shutter.sh`，上游） |
+| 静音快门 ☑ | 电子快门 `ADJUSTSHUTTERTYPE 0x750001`（`rolling_shutter.sh`，上游，与有声电子快门互斥） |
+| 有声电子快门 ☑ | ★ 电子快门 + 模拟快门声（`nx-eshutter-sound`，支持 `/mnt/mmc/nx-ks/shutter.ogg\|wav` 自定义音效，与静音快门互斥） |
 | 禁用菜单键 ☑ | 关掉 MENU 键的默认 OSD 行为（`z_button.sh`，上游） |
 | 无录制限制 ☑ | 解除录像时长限制（`prefman 0xc2d9=1`，上游） |
 | 开机重新对焦 ☑ | 开机按休眠前记录的位置重新对焦（`refocus.sh`，上游） |
