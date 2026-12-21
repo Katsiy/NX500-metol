@@ -2,6 +2,7 @@ button|ZoomZoom|zoomzoom.sh
 
 button|HDR|1HDR.sh
 
+checkbox|Live Histogram|hist.sh
 
 button|GO BACK|@/opt/usr/nx-ks/gui_ini.NX500
 button|CANCEL|/opt/usr/nx-ks/gui_exit.sh

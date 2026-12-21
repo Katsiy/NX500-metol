@@ -1,4 +1,5 @@
 checkbox|Silent Shutter|rolling_shutter.sh
+checkbox|Audible E-Shutter|eshutter_sound.sh
 checkbox|OFF Menu Button|z_button.sh
 
 checkbox|Refocus on Boot|refocus.sh

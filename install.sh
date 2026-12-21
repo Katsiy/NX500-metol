@@ -101,6 +101,8 @@ else
     "$POPUP" " [  正在同步...  ] " 4 &
     # 停掉运行中的 web 遥控/键控进程, 保证覆盖后干净重启
     killall -q nx-remote-controller-daemon 2>/dev/null
+    killall -q nx-hist 2>/dev/null
+    killall -q nx-eshutter-sound 2>/dev/null
     killall -q onscreen_rc 2>/dev/null
     killall -q nx-input-injector 2>/dev/null
     killall -q xev-nx 2>/dev/null
