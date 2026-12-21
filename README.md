@@ -9,14 +9,14 @@ Samsung NX500 / NX1（Tizen / DRIMe5）增强固件 mod，基于社区上游
 
 > English version: [README_EN.md](README_EN.md)
 
-**最新 1.15.13** — 双语 × 双固件变体，每次发版四个包：
+**最新 1.16.0** — 双语 × 双固件变体，每次发版四个包：
 
 | 包 | 适用固件 | 说明 |
 |---|---|---|
-| `Metol-1.15.13.zip` | **原厂 1.12**（app / p7 未改装） | 中文包 |
-| `Metol-1.15.13-EN.zip` | 原厂 1.12 | 英文菜单 / 英文 NXUI 面板 / 英文 README |
-| `Metol-1.15.13-reframe.zip` | **已刷 Reframe V1.53–V1.70** | 中文包，内置 V1.53/V1.58 与 V1.70 双指纹 gamma 闭包，自动识别 |
-| `Metol-1.15.13-reframe-EN.zip` | 已刷 Reframe V1.53–V1.70 | 英文版 |
+| `Metol-1.16.0.zip` | **原厂 1.12**（app / p7 未改装） | 中文包 |
+| `Metol-1.16.0-EN.zip` | 原厂 1.12 | 英文菜单 / 英文 NXUI 面板 / 英文 README |
+| `Metol-1.16.0-reframe.zip` | **已刷 Reframe V1.53–V1.70** | 中文包，内置 V1.53/V1.58 与 V1.70 双指纹 gamma 闭包，自动识别 |
+| `Metol-1.16.0-reframe-EN.zip` | 已刷 Reframe V1.53–V1.70 | 英文版 |
 
 ### 与 Reframe 固件配合使用
 
@@ -25,7 +25,7 @@ Metol 同时支持**三星原厂 1.12 固件**与社区的 **Reframe 固件（V1
 - **分工清晰**：眼控对焦（Portrait6 / EyeAF）与部分原生菜单能力现已由 **Reframe 固件**在底层直接实现，因此 Metol 自 1.15.12 起**不再在发行包中重复携带 Portrait6/EyeAF**，大幅缩减安装包与机身 p14 占用；Metol 专注提供 NXUI 3D LUT / FilmLab 面板、V-Log 曲线控制、快速直推、SSH、5G Wi-Fi 与无线相册下载等上层增强能力。
 - **自动识别与防冲突**：机身存在 `/usr/lib/libnx500_native_features.so` 即视为 Reframe 固件，应使用 `-reframe` 包；否则用原厂包。`install.sh` 与 `gamma-log117-install.sh` 会自动判定固件变体与 `di-camera-app` 指纹（V1.53/V1.58 自动选 `log117-reframe`，V1.70 自动选 `log117-reframe-v170`），并拒绝误装（`VARIANT_MISMATCH`，日志见 `/tmp/nx-ks-gamma.log`，选错不会砖）。同时 `reframe-color-check.sh` 会在应用 LUT / FilmLab 前只读校验 Reframe 原生画面向导 LUT 开关状态，`nxwifi.sh` 在 Reframe 下自动委托机身同版 `/usr/lib/nx500-gallery/bin/` 组件，避免跨版指纹冲突。
 
-### 1.15.13 重点改进
+### 1.16.0 重点改进
 
 - **Reframe V1.70 完整适配 & 装机大幅提速**：新增 Reframe V1.70 `di-camera-app` 指纹（`0x336c27bb`）专属 gamma 闭包 `log117-reframe-v170` 与自动路由，`vlog.sh` / V-Log 曲线在 V1.70 上开箱即用；`nxwifi.sh` 在 Reframe 下自动调用固件原生匹配版本 Wi-Fi 引擎；重写 `payload-sync.sh`（优先系统 GNU 工具批量校验 + 仅增量原子替换变更文件）并批量化 `install.sh` / `gamma-log117-install.sh` 的 `chmod` 与校验，NX500 实测 464 文件全量同步 **2.15 s**、增量同步 **1.16 s**（原逐文件同步同场景 12.3 s+，eMMC 实机提速数倍至十倍），gamma 校验提速 **8×**（0.79 s → 0.10 s）。
 - **无线遥控守护进程升级 v2（`nx-remote-controller-daemon`）**（#5）：100% 向后兼容原 `/api/v1/*` 与 Web 遥控，新增 NEON 加速 MJPEG 实时取景（720×480 达 **17–21 fps**，360×240 达 **21–25 fps**）、26× zlib 压缩 OSD 镜像（修复原版 `osd.c` 栈溢出）、单请求 DCIM JSON 列表与零解码 `.JPG`/`.SRW` 缩略图/1616×1080 预览切片，以及 `/api/v1/caps`、白名单 HTTP LUT 控制与时间同步接口（适配 [NXConnectForNX500](https://github.com/Katsiy/NXConnectForNX500) 等客户端）。
