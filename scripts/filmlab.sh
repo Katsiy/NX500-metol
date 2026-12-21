@@ -84,8 +84,9 @@ fi
 #   优先级：conf（持久配置）> 环境变量 > 脚本默认；下方 ${VAR:-默认} 不覆盖已设值。
 #   ★ 逃生门：临时调试想用 env 覆盖时，前缀 FILMLAB_NO_CONF=1 跳过 conf。
 if [ -z "${FILMLAB_NO_CONF:-}" ] && [ -f "$LAB/filmlab.conf" ] && [ ! -L "$LAB/filmlab.conf" ]; then
+  _fl_cr=$(printf '\r')
   while IFS= read -r _fl_line || [ -n "$_fl_line" ]; do
-    _fl_line=$(printf '%s' "$_fl_line" | tr -d '\r')
+    _fl_line=${_fl_line%"$_fl_cr"}
     case "$_fl_line" in
       ''|'#'*) continue ;;
       *=*)
@@ -114,7 +115,7 @@ if [ -z "${FILMLAB_NO_CONF:-}" ] && [ -f "$LAB/filmlab.conf" ] && [ ! -L "$LAB/f
         ;;
     esac
   done < "$LAB/filmlab.conf"
-  unset _fl_line _fl_k _fl_v
+  unset _fl_line _fl_k _fl_v _fl_cr
 fi
 
 # ---- prefman 布局（★ 来自 prefman info 0 的官方命名表，4/4 对齐已验证）----
@@ -706,7 +707,7 @@ jval() {
       if (s != "") { print s; exit }
     }
     inr && /^[ \t]*\}/ { exit }
-  ' $RECIPE 2>/dev/null
+  ' "$RECIPE" 2>/dev/null
 }
 # ★ jtable —— 一次性导出全部配方表（单 awk 进程）
 #   供 export/mkgui 使用：35 配方从"280 次 awk 进程风暴（~90s）"降到 <1s（2026-10-09 优化）

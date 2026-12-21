@@ -20,7 +20,7 @@ export APP_PATH=/opt/usr/nx-ks/nx-rc
 # 原自动调用保留在此备查：
 # [ -x "$APP_PATH/thumb/thumb-prewarm.sh" ] && "$APP_PATH/thumb/thumb-prewarm.sh" start 320 75 300 1024 85 60 >/dev/null 2>&1 &
 #
-nice --adjustment=19 $APP_PATH/nx-remote-controller-daemon &> /dev/null &
+nice --adjustment=5 $APP_PATH/nx-remote-controller-daemon &> /dev/null &
 #
 # ★ 2026-11-28 删除开机那 4 秒 IP 条（onscreen_rc "rc: <IP>"）及其函数。
 #   它是「远程控制」checkbox 被写进 auto/ 后每次开机自动跑出来的那个 IP 弹窗；

@@ -70,12 +70,19 @@ if [ "$ACTION" = "ping" ]; then
     resp '{"ok":true,"action":"ping"}'
 fi
 
-# ---- action=apply: 重启 web daemon ----
+# ---- action=apply: 重启 web daemon（要求 POST，经 nx-rc.sh 保留 APP_PATH 与 DISPLAY=:0） ----
 if [ "$ACTION" = "apply" ]; then
-    killall -q nx-remote-controller-daemon 2>/dev/null
-    sleep 1
-    [ -x "$ROOT/nx-rc/nx-remote-controller-daemon" ] && \
-        nice -n 19 "$ROOT/nx-rc/nx-remote-controller-daemon" >/dev/null 2>&1 &
+    if [ "${REQUEST_METHOD:-GET}" != "POST" ]; then
+        resp '{"ok":false,"error":"method not allowed (POST required)"}'
+    fi
+    if [ -x "$ROOT/nx-rc.sh" ]; then
+        DISPLAY=:0 "$ROOT/nx-rc.sh" >/dev/null 2>&1 </dev/null &
+    else
+        killall -q nx-remote-controller-daemon 2>/dev/null
+        sleep 1
+        [ -x "$ROOT/nx-rc/nx-remote-controller-daemon" ] && \
+            DISPLAY=:0 APP_PATH="$ROOT/nx-rc" nice -n 5 "$ROOT/nx-rc/nx-remote-controller-daemon" >/dev/null 2>&1 </dev/null &
+    fi
     resp '{"ok":true,"action":"apply"}'
 fi
 
@@ -84,7 +91,7 @@ if [ "${REQUEST_METHOD:-GET}" != "POST" ]; then
     resp '{"ok":false,"error":"method not allowed (POST required)"}'
 fi
 
-# ---- path 白名单校验 ----
+# ---- path 白名单校验（含符号链接越界防护，禁止触碰 web_root/DCIM -> /sdcard/DCIM） ----
 SAFE_PATH=$(json_str "$ARG_PATH")
 case "$ARG_PATH" in
     "$PREFIX"*) ;;
@@ -92,14 +99,22 @@ case "$ARG_PATH" in
 esac
 case "$ARG_PATH" in
     *".."*|*"//"*) resp '{"ok":false,"error":"forbidden path"}' ;;
+    "${PREFIX}DCIM"|*"/DCIM"|*"/DCIM/"*) resp '{"ok":false,"error":"forbidden path (DCIM)"}' ;;
 esac
 case "$ARG_PATH" in
     *[!a-zA-Z0-9_./-]*) resp '{"ok":false,"error":"forbidden path"}' ;;
 esac
 
 TARGET="$ROOT/$ARG_PATH"
+[ ! -L "$TARGET" ] || resp '{"ok":false,"error":"forbidden symlink target"}'
 TDIR=$(dirname "$TARGET")
 mkdir -p "$TDIR" 2>/dev/null || resp '{"ok":false,"error":"mkdir failed"}'
+REAL_WEB=$(readlink -f "$ROOT/nx-rc/web_root" 2>/dev/null)
+REAL_TDIR=$(readlink -f "$TDIR" 2>/dev/null)
+case "$REAL_TDIR" in
+    "$REAL_WEB"|"$REAL_WEB/"*) ;;
+    *) resp '{"ok":false,"error":"forbidden path (symlink escape)"}' ;;
+esac
 
 # ---- 接收 body(原样写盘, 原子替换) ----
 TMP="$TARGET.part.$$"

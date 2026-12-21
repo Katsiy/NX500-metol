@@ -43,11 +43,13 @@ nice -n +15 /opt/usr/nx-ks/keyscan /dev/event0 /dev/event1 /opt/usr/nx-ks/ &
 DB=/opt/usr/nx-ks/dropbear
 BB=/opt/usr/nx-ks/busybox
 if [ -f "$DB/dropbear" ]; then
-	# SD 卡 FAT 丢可执行位，cp -ar 后必须是 0644 ⇒ 这里兜底（不能只信 [ -x ]）
-	chmod +x "$DB/dropbear" "$DB/dropbearkey" "$DB/sftp-server" "$DB/run.sh" 2>/dev/null
+	# SD 卡 FAT 丢可执行位，cp -ar 后必须是 0644 ⇒ 仅在未可执行时补位，避免每次开机写 flash
+	[ -x "$DB/dropbear" ] && [ -x "$DB/run.sh" ] || \
+		chmod +x "$DB/dropbear" "$DB/dropbearkey" "$DB/sftp-server" "$DB/run.sh" 2>/dev/null
 	# host key：p14 刷机保留，但首次装包要现生成
 	if [ ! -f "$DB/dropbear_ed25519_host_key" ]; then
 		"$DB/dropbearkey" -t ed25519 -f "$DB/dropbear_ed25519_host_key" >/dev/null 2>&1
+		sync
 	fi
 	# authorized_keys：/root -> /opt/home/root 在 p11，刷机被重写 ⇒ 每次开机从 p14 恢复
 	if [ -f "$DB/authorized_keys" ]; then
@@ -66,13 +68,9 @@ if [ -f "$DB/dropbear" ]; then
 			-r "$DB/dropbear_ed25519_host_key" >>/tmp/db.log 2>&1 </dev/null &
 	fi
 fi
-# ---- pwrlog：关机取证（Metol 1.15 起）----
-# 每 5 min 一条状态到 /mnt/mmc/nx-ks/pwrlog.txt；boot 先把上一次的尾巴抄进来。
-# 只在 debug 版随包；正式版可以删掉这三行，不留 SD 写入。
-if [ -x /opt/usr/nx-ks/pwrlog.sh ]; then
+# ---- pwrlog：关机取证（按需开启，避免正式版常驻写 exFAT SD 卡）----
+# 需要取证时在 SD 卡创建标志文件：touch /mnt/mmc/nx-ks/pwrlog.enable
+if [ -f /mnt/mmc/nx-ks/pwrlog.enable ] && [ -x /opt/usr/nx-ks/pwrlog.sh ]; then
 	/opt/usr/nx-ks/pwrlog.sh boot
 	/opt/usr/nx-ks/pwrlog.sh start
 fi
-sync
-sync
-sync

@@ -35,18 +35,24 @@ json_fail() {
     exit 0
 }
 
+BUSYBOX=/opt/usr/nx-ks/busybox
+
 urldecode() {
     case "$1" in
-        *%*) printf '%b' "$(printf '%s' "$1" | sed 's/%/\\x/g')" ;;
-        *)   printf '%s' "$1" ;;
+        *%0[0-9a-fA-F]*|*%1[0-9a-fA-F]*|*%7[fF]*) json_fail "invalid path" ;;
     esac
+    if [ -x "$BUSYBOX" ]; then
+        "$BUSYBOX" httpd -d "$1" 2>/dev/null || json_fail "invalid encoding"
+    else
+        printf '%s' "$1"
+    fi
 }
 
 [ -z "$SD" ] && json_fail "SD card not found"
 
 P=""
 QS=${QUERY_STRING:-}
-IFS='&'
+OLD_IFS=$IFS; IFS='&'; set -f
 for pair in $QS; do
     [ -z "$pair" ] && continue
     key=${pair%%=*}
@@ -55,15 +61,25 @@ for pair in $QS; do
         p) P=$(urldecode "$val") ;;
     esac
 done
-unset IFS
+set +f
+IFS=$OLD_IFS
 
-# ---- 路径安全:仅允许 DCIM 下相对路径,禁止 .. 与绝对路径 ----
+# ---- 路径安全:仅允许 DCIM 下相对路径（含符号链接越界校验） ----
 P=$(printf '%s' "$P" | sed 's#^/*##; s#/*$##')
-case "$P" in
-    *".."*|*";"*|*"|"*|*"&"*|*"\\"*) json_fail "invalid path" ;;
+case "/$P/" in
+    *//*|*/./*|*/../*|*";"*|*"|"*|*"&"*|*"\\"*|*[[:cntrl:]]*) json_fail "invalid path" ;;
 esac
 
-TARGET="$SD/DCIM/$P"
+REAL_DCIM=$(readlink -f "$SD/DCIM" 2>/dev/null)
+if [ -n "$P" ]; then
+    TARGET=$(readlink -f "$SD/DCIM/$P" 2>/dev/null)
+else
+    TARGET=$REAL_DCIM
+fi
+case "$TARGET" in
+    "$REAL_DCIM"|"$REAL_DCIM/"*) ;;
+    *) json_fail "invalid path" ;;
+esac
 [ -d "$TARGET" ] || json_fail "not found"
 
 # ---- 列目录:目录与文件分开(busybox ls -F 用尾缀 / 标记目录) ----

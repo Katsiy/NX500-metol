@@ -15,17 +15,43 @@
 # ============================================================
 
 PREWARM=/opt/usr/nx-ks/nx-rc/thumb/thumb-prewarm.sh
+TOKEN_FILE=/opt/usr/nx-ks/nx-rc/.api-token
 
 echo "Content-Type: application/json"
+echo "Access-Control-Allow-Origin: *"
 echo "Cache-Control: no-store"
 echo ""
 
-QS=$QUERY_STRING
+QS=${QUERY_STRING:-}
 ACTION=""
-case "$QS" in
-    *action=start*) ACTION=start ;;
-    *action=stop*)  ACTION=stop ;;
-esac
+ARG_TOKEN=""
+OLD_IFS=$IFS; IFS='&'; set -f
+for pair in $QS; do
+    [ -z "$pair" ] && continue
+    key=${pair%%=*}
+    val=${pair#*=}
+    case "$key" in
+        action) ACTION=$val ;;
+        token)  ARG_TOKEN=$val ;;
+    esac
+done
+set +f
+IFS=$OLD_IFS
+
+if [ "$ACTION" = "start" ] || [ "$ACTION" = "stop" ]; then
+    if [ "${REQUEST_METHOD:-GET}" != "POST" ]; then
+        echo '{"ok":false,"error":"method not allowed (POST required)"}'
+        exit 0
+    fi
+    if [ -s "$TOKEN_FILE" ]; then
+        WANT_TOKEN=$(head -1 "$TOKEN_FILE" 2>/dev/null | tr -d '\r\n')
+        GOT_TOKEN=${HTTP_X_METOL_TOKEN:-$ARG_TOKEN}
+        if [ -n "$WANT_TOKEN" ] && [ "$GOT_TOKEN" != "$WANT_TOKEN" ]; then
+            echo '{"ok":false,"error":"unauthorized"}'
+            exit 0
+        fi
+    fi
+fi
 
 if [ ! -x "$PREWARM" ]; then
     echo '{"ok":false,"error":"prewarm script missing"}'
