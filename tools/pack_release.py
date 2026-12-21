@@ -125,8 +125,11 @@ def collect(variant='factory'):
                 p = os.path.join(base, fn).replace('\\', '/')
                 if p.startswith(EXCLUDE_PATH_PREFIXES):
                     continue
-                # 固件变体：两个 gamma 闭包互斥，只带当前变体的那一棵
-                if variant == 'factory' and p.startswith('metol-extensions/log117-reframe/'):
+                # 固件变体：两个 gamma 闭包互斥，只带当前变体的那一棵（Reframe 同时带 V1.53 与 V1.70）
+                if variant == 'factory' and (
+                    p.startswith('metol-extensions/log117-reframe/')
+                    or p.startswith('metol-extensions/log117-reframe-v170/')
+                ):
                     continue
                 if variant == 'reframe' and p.startswith('metol-extensions/log117/'):
                     continue
@@ -154,6 +157,9 @@ def build_entries(files, extras, lang):
     for s, d in extras:
         with open(s, 'rb') as fh:
             entries[d] = fh.read()
+    # 保证机内 scripts/VERSION 永远与仓库根 VERSION 同步，避免菜单「Metol 版本」显示旧版本号
+    if 'VERSION' in entries:
+        entries['scripts/VERSION'] = entries['VERSION']
 
     if lang != 'en':
         # 中文包不带英文面板二进制（省 470 KB，也避免两份 arm 混淆）

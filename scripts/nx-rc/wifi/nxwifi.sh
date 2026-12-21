@@ -32,14 +32,28 @@ BB=$D/busybox
 [ -x "$BB" ] || BB=/opt/usr/nx-ks/busybox
 [ -x "$BB" ] || BB=/mnt/mmc/busybox
 ST=/usr/bin/st
-SRV=$D/bin/nxl-wifi-server
-RADIO=$D/bin/nxl-wifi-radio
-MOD=$D/modules/cfg80211-cn-low5g.ko
-# nxl-wifi-radio 里 INSTALLED 是编译期常量 /opt/usr/nx-lut-lite，必须真实存在
-NXL_DIR=/opt/usr/nx-lut-lite
+# Reframe 固件（V1.53 / V1.58 / V1.70+）在 /usr/lib/nx500-gallery 自带与当前
+# di-camera-app 和 wlan.sh 指纹完全匹配的服务与射频二进制；优先复用它，避免
+# 原厂 1.12 二进制在 Reframe 上报 HOTSPOT_ORIGINAL_BINARY_MISMATCH / ORIGINAL_FILE_CHANGED。
+REFRAME_GALLERY=${NXWIFI_REFRAME_GALLERY:-/usr/lib/nx500-gallery}
+REFRAME_WIFI=0
+if [ -x "$REFRAME_GALLERY/bin/nxl-wifi-server" ] && [ -x "$REFRAME_GALLERY/bin/nxl-wifi-radio" ]; then
+  REFRAME_WIFI=1
+  NXL_DIR=$REFRAME_GALLERY
+  SRV=$REFRAME_GALLERY/bin/nxl-wifi-server
+  RADIO=$REFRAME_GALLERY/bin/nxl-wifi-radio
+  MOD=$REFRAME_GALLERY/wireless/cfg80211-cn-low5g.ko
+  HOT_OWNER=/tmp/nx500-gallery/wifi-hotspot.owner
+else
+  SRV=$D/bin/nxl-wifi-server
+  RADIO=$D/bin/nxl-wifi-radio
+  MOD=$D/modules/cfg80211-cn-low5g.ko
+  # nxl-wifi-radio 里 INSTALLED 是编译期常量 /opt/usr/nx-lut-lite，必须真实存在
+  NXL_DIR=/opt/usr/nx-lut-lite
+  HOT_OWNER=/tmp/nx-lut-lite/wifi-hotspot.owner
+fi
 POPUP=/opt/usr/nx-ks/popup_timeout
 DIALOG=/opt/usr/nx-ks/nxdialog.sh
-HOT_OWNER=/tmp/nx-lut-lite/wifi-hotspot.owner
 LOG=/mnt/mmc/nx-ks/wifi.log
 LOCK=/tmp/nx-lut-lite/nxwifi-cmd.lock
 mkdir -p /mnt/mmc/nx-ks 2>/dev/null
@@ -89,6 +103,10 @@ nxl_install_one() {
 }
 
 ensure_nxl_layout() {
+  if [ "$REFRAME_WIFI" = "1" ]; then
+    [ -x "$SRV" ] && [ -x "$RADIO" ] && [ -f "$MOD" ]
+    return $?
+  fi
   # radio 的 INSTALLED 是编译期常量，只能在 /opt/usr/nx-lut-lite 下找组件
   mkdir -p "$NXL_DIR/bin" "$NXL_DIR/wireless" 2>/dev/null || return 1
   nxl_install_one "$SRV" "$NXL_DIR/bin/nxl-wifi-server" 755 "$NXL_ALT_SERVER" || return 1

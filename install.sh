@@ -143,11 +143,16 @@ fi
 #   keyscan / mod_gui / popup_timeout / capdtm / thumb-cgi / push-cgi ...
 #   这些才是装机后真正要跑的东西。漏 chmod => "装完了但没反应"。
 #   现改为对 /opt/usr/nx-ks 下所有普通文件补位(chmod +x 对普通文件无害)。
-for _f in /opt/usr/nx-ks/* /opt/usr/nx-ks/dropbear/* /opt/usr/nx-ks/nx-rc/* /opt/usr/nx-ks/nx-rc/thumb/* /opt/usr/nx-ks/dicam/* /opt/usr/nx-ks/nxui/* /opt/usr/nx-ks/lut/* \
-          /opt/usr/nx-ks/nx-rc/wifi/* /opt/usr/nx-ks/nx-rc/wifi/bin/* /opt/usr/nx-ks/nx-rc/video/* /opt/usr/nx-ks/nx-rc/video/bin/*; do
-    [ -f "$_f" ] && chmod +x "$_f" 2>/dev/null
+for _d in /opt/usr/nx-ks /opt/usr/nx-ks/dropbear /opt/usr/nx-ks/nx-rc /opt/usr/nx-ks/nx-rc/thumb /opt/usr/nx-ks/dicam /opt/usr/nx-ks/nxui /opt/usr/nx-ks/lut \
+          /opt/usr/nx-ks/nx-rc/wifi /opt/usr/nx-ks/nx-rc/wifi/bin /opt/usr/nx-ks/nx-rc/video /opt/usr/nx-ks/nx-rc/video/bin; do
+    [ -d "$_d" ] || continue
+    set --
+    for _f in "$_d"/*; do
+        [ -f "$_f" ] && [ ! -x "$_f" ] && set -- "$@" "$_f"
+    done
+    [ $# -gt 0 ] && chmod +x "$@" 2>/dev/null
 done
-unset _f
+unset _d _f
 
 # ---- ★ 运行时数据目录（2026-10-17 加入）----
 # 一批老脚本把数据文件写死在 SD 的这两处（原版设计是 mod 整体放 /mnt/mmc/scripts/
@@ -175,7 +180,7 @@ fi
 #     备份到 gamma-before-log117-<时间戳>-<pid>，运行时 state/ 保留。
 #   ★ 幂等：已装同版返回 ALREADY_INSTALLED。失败只记日志，绝不中断主模块安装。
 if /bin/grep -q '^NX500$' /etc/version.info && [ -x /opt/usr/nx-ks/gamma-log117-install.sh ] \
-   && { [ -d /mnt/mmc/metol-extensions/log117 ] || [ -d /mnt/mmc/metol-extensions/log117-reframe ]; }; then
+   && { [ -d /mnt/mmc/metol-extensions/log117 ] || [ -d /mnt/mmc/metol-extensions/log117-reframe ] || [ -d /mnt/mmc/metol-extensions/log117-reframe-v170 ]; }; then
     /bin/sh /opt/usr/nx-ks/gamma-log117-install.sh install >>/tmp/nx-ks-gamma.log 2>&1 || true
 fi
 

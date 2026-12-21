@@ -15,7 +15,8 @@ class BackendHardeningTests(unittest.TestCase):
     def test_install_sh_dispatches_reframe_gamma_closure(self):
         body = (REPO / "install.sh").read_text(encoding="utf-8")
         self.assertIn("/mnt/mmc/metol-extensions/log117-reframe", body)
-        self.assertIn("/opt/usr/nx-ks/dropbear/*", body)
+        self.assertIn("/mnt/mmc/metol-extensions/log117-reframe-v170", body)
+        self.assertIn("/opt/usr/nx-ks/dropbear", body)
 
     def test_gamma_installer_variant_errors_work_before_source_verify(self):
         script = REPO / "scripts/gamma-log117-install.sh"
@@ -240,6 +241,7 @@ class BackendHardeningTests(unittest.TestCase):
         self.assertIn("scripts/nx-eshutter-sound", out)
         self.assertIn("scripts/nx-rc/nx-remote-controller-daemon", out)
         self.assertIn("metol-extensions/log117-reframe/payload.sha256", out)
+        self.assertIn("metol-extensions/log117-reframe-v170/payload.sha256", out)
         self.assertNotIn("metol-extensions/log117/", out)
         self.assertNotIn("metol-extensions/portrait6/", out)
         self.assertNotIn("metol-extensions/rvf-pc/", out)
@@ -248,6 +250,83 @@ class BackendHardeningTests(unittest.TestCase):
         self.assertNotIn("scripts/nx-hist-src/", out)
         self.assertNotIn("scripts/nx-eshutter-sound-src/", out)
         self.assertNotIn("metol-extensions/rvf041/src/", out)
+        r_fac = subprocess.run(
+            ["python3", str(REPO / "tools/pack_release.py"), "--list", "--variant", "factory"],
+            capture_output=True, text=True, timeout=15,
+        )
+        self.assertEqual(r_fac.returncode, 0, r_fac.stdout + r_fac.stderr)
+        self.assertIn("metol-extensions/log117/payload.sha256", r_fac.stdout)
+        self.assertNotIn("metol-extensions/log117-reframe/", r_fac.stdout)
+        self.assertNotIn("metol-extensions/log117-reframe-v170/", r_fac.stdout)
+
+    def test_payload_sync_fast_fresh_and_incremental(self):
+        script = REPO / "scripts/payload-sync.sh"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src, dst = root / "src", root / "dst"
+            (src / "sub").mkdir(parents=True)
+            (src / "a.txt").write_text("alpha\n", encoding="utf-8")
+            (src / "sub/b.txt").write_text("beta\n", encoding="utf-8")
+            # 1) Fresh empty install
+            r1 = subprocess.run(["sh", str(script), str(src), str(dst)], capture_output=True, text=True, timeout=10)
+            self.assertEqual(r1.returncode, 0, r1.stdout + r1.stderr)
+            self.assertEqual((dst / "a.txt").read_text(), "alpha\n")
+            self.assertEqual((dst / "sub/b.txt").read_text(), "beta\n")
+            # Preserve an extra file in dst and mark a.txt mtime in past to verify unchanged skip
+            (dst / "keep.txt").write_text("user-owned\n", encoding="utf-8")
+            os.utime(dst / "a.txt", (1700000000, 1700000000))
+            # 2) Incremental update: only sub/b.txt changes; a.txt must NOT be rewritten
+            (src / "sub/b.txt").write_text("beta-v2\n", encoding="utf-8")
+            (src / "new.txt").write_text("gamma\n", encoding="utf-8")
+            r2 = subprocess.run(["sh", str(script), str(src), str(dst)], capture_output=True, text=True, timeout=10)
+            self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
+            self.assertEqual(int((dst / "a.txt").stat().st_mtime), 1700000000)
+            self.assertEqual((dst / "sub/b.txt").read_text(), "beta-v2\n")
+            self.assertEqual((dst / "new.txt").read_text(), "gamma\n")
+            self.assertEqual((dst / "keep.txt").read_text(), "user-owned\n")
+
+    def test_gamma_installer_reframe_v170_profile_and_verify(self):
+        script = REPO / "scripts/gamma-log117-install.sh"
+        v170_src = REPO / "metol-extensions/log117-reframe-v170"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ver = root / "version.info"
+            ver.write_text("1.12\nNX500\n", encoding="utf-8")
+            dst = root / "gamma"
+            # Mock app check by passing explicit V1.70 source and checking pin + sha256sum -c
+            env = dict(
+                os.environ,
+                GAMMA_VARIANT="reframe",
+                GAMMA_SRC=str(v170_src),
+                GAMMA_DST=str(dst),
+                GAMMA_VERSION_FILE=str(ver),
+                GAMMA_RUN=str(root / "run"),
+                GAMMA_APP_FILE=str(root / "fake-v170-app"),
+            )
+            # Without V1.70 app sha, V1.70 payload fails pin against V1.53 pin; with real V1.70 sha it succeeds
+            r_bad = subprocess.run(["sh", str(script), "install"], env=env, capture_output=True, text=True, timeout=10)
+            self.assertNotEqual(r_bad.returncode, 0)
+            # Verify V1.70 closure's own payload.sha256 matches the pinned hash in gamma-log117-install.sh
+            pin = hashlib.sha256((v170_src / "payload.sha256").read_bytes()).hexdigest()
+            self.assertIn(pin, script.read_text(encoding="utf-8"))
+
+    def test_nxwifi_prefers_reframe_gallery_binaries(self):
+        script = REPO / "scripts/nx-rc/wifi/nxwifi.sh"
+        with tempfile.TemporaryDirectory() as tmp:
+            gal = Path(tmp) / "gallery"
+            (gal / "bin").mkdir(parents=True)
+            (gal / "wireless").mkdir(parents=True)
+            srv = gal / "bin/nxl-wifi-server"
+            srv.write_text("#!/bin/sh\necho REFRAME_SRV_CALLED\n", encoding="utf-8")
+            srv.chmod(0o755)
+            rad = gal / "bin/nxl-wifi-radio"
+            rad.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            rad.chmod(0o755)
+            (gal / "wireless/cfg80211-cn-low5g.ko").write_bytes(b"ko")
+            env = dict(os.environ, NXWIFI_REFRAME_GALLERY=str(gal))
+            r = subprocess.run(["sh", str(script), "status"], env=env, capture_output=True, text=True, timeout=10)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("REFRAME_SRV_CALLED", r.stdout)
 
     def test_nxrange_arm_exact_slices_under_qemu(self):
         qemu = shutil.which("qemu-arm-static")
