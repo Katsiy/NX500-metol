@@ -471,11 +471,13 @@ static bool get_latest_jpeg(int quality, int scale, const unsigned char **jpeg_p
     unsigned char *buf = s_cached_jpeg;
     unsigned long sz = s_cached_jpeg_cap;
     if (!encode_nv12_to_jpeg(s_nv12_cache, w, h, quality, scale, &buf, &sz)) {
+        if (buf != s_cached_jpeg) free(buf);
         return false;
     }
 
-    /* libjpeg may realloc buf if larger than initial cap */
+    /* libjpeg jpeg_mem_dest allocates a fresh buffer on overflow without freeing the old one */
     if (buf != s_cached_jpeg) {
+        free(s_cached_jpeg);
         s_cached_jpeg = buf;
         s_cached_jpeg_cap = sz;
     }
@@ -556,6 +558,9 @@ void nx_mjpeg_handle_stream(struct mg_connection *nc, struct http_message *hm)
     cl->last_sent_hash = 0;
     cl->last_sent_ms = 0;
 
+    if (nc->user_data != NULL) {
+        nx_mjpeg_on_close(nc);
+    }
     nc->user_data = cl;
     s_client_count++;
 

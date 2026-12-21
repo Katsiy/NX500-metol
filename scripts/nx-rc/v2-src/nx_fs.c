@@ -75,11 +75,12 @@ void nx_fs_handle_dirlist(struct mg_connection *nc, struct http_message *hm)
 
     dp = opendir(full_dir);
     if (!dp) {
+        const char *err = "{\"ok\":false,\"err\":\"cannot open directory\"}";
         mg_printf(nc, "HTTP/1.1 200 OK\r\n"
                       "Access-Control-Allow-Origin: *\r\n"
                       "Content-Type: application/json; charset=utf-8\r\n"
-                      "Content-Length: 43\r\n\r\n"
-                      "{\"ok\":false,\"err\":\"cannot open directory\"}");
+                      "Content-Length: %lu\r\n\r\n%s",
+                      (unsigned long)strlen(err), err);
         return;
     }
 

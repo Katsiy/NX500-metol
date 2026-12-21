@@ -9,6 +9,7 @@
 #include <dirent.h>
 #include <dlfcn.h>
 #include <fcntl.h>
+#include <signal.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -143,7 +144,10 @@ static void json_str(struct mbuf *mb, const char *s)
 
 static void send_json(struct mg_connection *nc, int code, const char *body, size_t len)
 {
-    const char *reason = (code == 200) ? "OK" : (code == 400 ? "Bad Request" : "Internal Server Error");
+    const char *reason = (code == 200) ? "OK"
+                       : (code == 400) ? "Bad Request"
+                       : (code == 405) ? "Method Not Allowed"
+                       : "Internal Server Error";
     mg_printf(nc, "HTTP/1.1 %d %s\r\n"
                   "Access-Control-Allow-Origin: *\r\n"
                   "Cache-Control: no-store\r\n"
@@ -152,29 +156,68 @@ static void send_json(struct mg_connection *nc, int code, const char *body, size
     mg_send(nc, body, (int)len);
 }
 
-/* Executes argv safely without invoking a shell; captures last non-empty stdout line */
+static bool require_post(struct mg_connection *nc, struct http_message *hm)
+{
+    if (mg_vcmp(&hm->method, "POST") != 0) {
+        const char *err = "{\"ok\":false,\"msg\":\"method not allowed (POST required)\"}";
+        send_json(nc, 405, err, strlen(err));
+        return false;
+    }
+    return true;
+}
+
+/*
+ * Executes argv safely without invoking a shell; captures last non-empty output line
+ * and true exit status even though main.c sets SIGCHLD=SIG_IGN (via an intermediate
+ * reaper child that resets SIGCHLD=SIG_DFL and reports status over a pipe).
+ */
 static int exec_capture(char *const argv[], char *last_line, size_t last_cap)
 {
-    int pfd[2];
+    int pfd[2], sfd[2];
     if (last_line && last_cap > 0) last_line[0] = '\0';
     if (pipe(pfd) != 0) return -1;
-
-    pid_t pid = fork();
-    if (pid < 0) {
+    if (pipe(sfd) != 0) {
         close(pfd[0]);
         close(pfd[1]);
         return -1;
     }
-    if (pid == 0) {
+
+    pid_t mid = fork();
+    if (mid < 0) {
+        close(pfd[0]); close(pfd[1]);
+        close(sfd[0]); close(sfd[1]);
+        return -1;
+    }
+    if (mid == 0) {
         close(pfd[0]);
-        dup2(pfd[1], STDOUT_FILENO);
-        dup2(pfd[1], STDERR_FILENO);
+        close(sfd[0]);
+        signal(SIGCHLD, SIG_DFL);
+        pid_t gc = fork();
+        if (gc < 0) {
+            int rc = -1;
+            (void)write(sfd[1], &rc, sizeof(rc));
+            _exit(0);
+        }
+        if (gc == 0) {
+            close(sfd[1]);
+            dup2(pfd[1], STDOUT_FILENO);
+            dup2(pfd[1], STDERR_FILENO);
+            close(pfd[1]);
+            execv(argv[0], argv);
+            _exit(127);
+        }
         close(pfd[1]);
-        execv(argv[0], argv);
-        _exit(127);
+        int status = 0, rc = -1;
+        if (waitpid(gc, &status, 0) > 0) {
+            rc = WIFEXITED(status) ? WEXITSTATUS(status) : (128 + WTERMSIG(status));
+        }
+        (void)write(sfd[1], &rc, sizeof(rc));
+        close(sfd[1]);
+        _exit(0);
     }
 
     close(pfd[1]);
+    close(sfd[1]);
     char buf[1024];
     char line[256];
     size_t lpos = 0;
@@ -200,13 +243,12 @@ static int exec_capture(char *const argv[], char *last_line, size_t last_cap)
     }
     close(pfd[0]);
 
-    int status = 0;
-    /* Note: main.c sets SIGCHLD=SIG_IGN, so waitpid may return -1/ECHILD; treat as ok if output has OK */
-    if (waitpid(pid, &status, 0) > 0 && WIFEXITED(status)) {
-        return WEXITSTATUS(status);
+    int rc = -1;
+    if (read(sfd[0], &rc, sizeof(rc)) != (ssize_t)sizeof(rc)) {
+        rc = (last_line && strncmp(last_line, "ERR ", 4) == 0) ? 1 : -1;
     }
-    if (last_line && strncmp(last_line, "ERR ", 4) == 0) return 1;
-    return 0;
+    close(sfd[0]);
+    return rc;
 }
 
 /* ---- /api/v1/caps ---- */
@@ -444,6 +486,7 @@ void nx_ext_handle_lut(struct mg_connection *nc, struct http_message *hm, struct
         handle_lut_file(nc, hm);
         return;
     }
+    if (!require_post(nc, hm)) return;
     if (!has_lut_script()) {
         send_op_result(nc, false, "Metol lut.sh not installed");
         return;
@@ -544,6 +587,7 @@ void nx_ext_handle_time(struct mg_connection *nc, struct http_message *hm, struc
         send_404(nc);
         return;
     }
+    if (!require_post(nc, hm)) return;
     char wall[32] = "";
     mg_get_http_var(&hm->query_string, "wall", wall, sizeof(wall));
     /* Strict validation: "YYYY-MM-DD HH:MM:SS" (19 chars) */
@@ -562,5 +606,17 @@ void nx_ext_handle_time(struct mg_connection *nc, struct http_message *hm, struc
     char out_line[128] = "";
     char *argv[] = { "/bin/date", "-s", wall, NULL };
     int rc = exec_capture(argv, out_line, sizeof(out_line));
+    if (rc == 0) {
+        static const char *const hw_paths[] = {
+            "/sbin/hwclock", "/usr/sbin/hwclock", "/bin/hwclock", "/usr/bin/hwclock"
+        };
+        for (size_t i = 0; i < sizeof(hw_paths) / sizeof(hw_paths[0]); i++) {
+            if (access(hw_paths[i], X_OK) == 0) {
+                char *hw_argv[] = { (char *)hw_paths[i], "-w", NULL };
+                exec_capture(hw_argv, NULL, 0);
+                break;
+            }
+        }
+    }
     send_op_result(nc, rc == 0, rc == 0 ? wall : out_line);
 }
