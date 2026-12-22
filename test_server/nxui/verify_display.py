@@ -57,12 +57,11 @@ try:
             result = subprocess.run(args, env=runenv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=20)
             (OUT / f"{name}-{mode}.log").write_bytes(result.stdout)
             if result.returncode: raise RuntimeError(result.stdout.decode(errors="replace"))
-            # 键位表在**相机那份 libX11** 上也要能全部解析：XF86Reload /
-            # XF86Favorites 是机身唯二能到 X11 的 keysym（2026-10-17 实测），
+            # 键位表在**相机那份 libX11** 上也要能全部解析：
             # 相机 libX11 的 XF86 名字表只有 79 条，名字解析失败会静默丢键。
-            # 2026-11-20 方案 2b 加了 4 条换层键（XF86Mail + keycode 222/223/224）。
+            # 2026-12-22 移除与 EV/AEL 物理键冲突的 XF86Reload/XF86Favorites 后共 26 条。
             tail = result.stdout.decode(errors="replace")
-            assert "KEYMAP entries=28" in tail, f"键位表条目数不对：\n{tail[-800:]}"
+            assert "KEYMAP entries=26" in tail, f"键位表条目数不对：\n{tail[-800:]}"
             assert "unknown keysym" not in tail, f"有 keysym 解析失败：\n{tail[-800:]}"
             header, shape, depth, pixels = shot.read_bytes().split(b"\n", 3)
             # 尺寸以二进制自己声明的 panel= 为准：菜单页高度随条目数分页变

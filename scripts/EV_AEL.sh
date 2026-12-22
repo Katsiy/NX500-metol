@@ -24,7 +24,7 @@
 #       nice -n +15 /opt/usr/nx-ks/onscreen_ks &
 #=====================================================================
 D=/opt/usr/nx-ks
-if [ -x "$D/nxui.sh" ] && "$D/nxui.sh" available; then
+if [ -x "$D/nxui.sh" ] && [ -x "$D/nxui/nxui.arm" ] && [ ! -f "$D/nxui/disabled" ]; then
     exec "$D/nxui.sh" vlog
 fi
 if [ -x "$D/popup_timeout" ]; then

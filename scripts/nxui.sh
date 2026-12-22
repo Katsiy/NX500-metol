@@ -106,11 +106,8 @@ EXTRAS="$*"
 case "$MODE" in
   disable)
     # ★ 2026-11-10 语义反转：默认可用，只有显式 disable 才关。
-    #   旧语义是「必须 enable 才可用」，而 enable 只在开发者 SOP 里出现过，
-    #   release 包从来没带过 enabled 标记 ⇒ 用户装完 nxui.sh available 恒假，
-    #   EV+AEL / MENU 全部落到 mod_gui 的原版 popup。见 docs/current/NXUI_ENABLE_GATE_2026-11-10.md
     : > "$D/nxui/disabled"
-    rm -f "$D/nxui/enabled"
+    rm -f "$D/nxui/enabled" /tmp/nxui.daemon.pid /tmp/nxui.visible /tmp/nxui.cmd
     $BB killall -q -TERM nxui.arm 2>/dev/null
     exit 0 ;;
   enable)
@@ -118,6 +115,7 @@ case "$MODE" in
     rm -f "$D/nxui/disabled" "$D/nxui/enabled"
     exit 0 ;;
   stop)
+    rm -f /tmp/nxui.daemon.pid /tmp/nxui.visible /tmp/nxui.cmd
     $BB killall -q -TERM nxui.arm 2>/dev/null
     exit 0 ;;
   available)
@@ -136,6 +134,22 @@ case "$MODE" in
     echo '  extra 透传给 nxui.arm，例：nxui.sh lut --inputlog /mnt/mmc/nxui/keys.log'
     exit 2 ;;
 esac
+# ★ 常驻秒唤快路径（2026-12-22）：nxui.arm --daemon 已驻留休眠且清单未变更时，
+#   直接写 /tmp/nxui.cmd + kill -USR1 唤醒/切换，零新进程 fork、零字体重开（<50ms）。
+if [ -z "$SWITCH" ] && [ -z "$EXTRAS" ] && [ "$MODE" != demo ] && [ -s /tmp/nxui.daemon.pid ]; then
+    _dpid=
+    IFS= read -r _dpid < /tmp/nxui.daemon.pid 2>/dev/null || :
+    if [ -n "${_dpid:-}" ] && kill -0 "$_dpid" 2>/dev/null; then
+        _fresh=1
+        [ -s /tmp/nxui-look.rec ] && [ ! "$LOOKS" -nt /tmp/nxui-look.stamp ] && [ ! "$LUT_ORDER" -nt /tmp/nxui-look.stamp ] || _fresh=0
+        [ "$MODE" = lut ] || [ -n "$PAGE" ] || { [ -s "$LAB/recipes.txt" ] && [ ! "$LAB/recipes.json" -nt "$LAB/recipes.txt" ]; } || _fresh=0
+        if [ "$_fresh" = 1 ]; then
+            printf '%s %s\n' "$MODE" "${PAGE:-}" > /tmp/nxui.cmd
+            kill -USR1 "$_dpid" 2>/dev/null && exit 0
+        fi
+    fi
+    unset _dpid _fresh
+fi
 [ -x "$BIN" ] || exit 1
 is_nx500 || exit 1
 # ★ switch：菜单里点「FilmLab / LUT 滤镜」走这里。
@@ -152,8 +166,14 @@ if [ -n "$SWITCH" ]; then
     done
     unset _i
 elif $BB pidof nxui.arm >/dev/null 2>&1; then
-    $BB killall -q -TERM nxui.arm
-    exit 0
+    # 如果常驻守护进程还在跑但上面因为清单更新掉下来了：清单更新后再唤醒它，不直接杀掉
+    if [ -z "$EXTRAS" ] && [ "$MODE" != demo ] && [ -s /tmp/nxui.daemon.pid ]; then
+        _wake_after_sync=1
+    else
+        : > /tmp/nxui.toggled
+        $BB killall -q -TERM nxui.arm
+        exit 0
+    fi
 fi
 # The FILMLAB table is shared by the menu and the strip. Hash once; unchanged
 # recipes need no shell parser, rewrite to the SD card, or extra process.
@@ -171,19 +191,33 @@ if [ "$MODE" != lut ] && [ -z "$PAGE" ]; then
     if [ ! -f "$LAB/recipes.json" ] && [ -s "$D/filmlab/recipes.json" ]; then
         cp "$D/filmlab/recipes.json" "$LAB/recipes.json" 2>/dev/null || :
     fi
-    SIG=$($BB cksum "$LAB/recipes.json") || exit 1
-    OLD_SIG=
-    [ ! -f /tmp/nxui-export.sig ] || read -r OLD_SIG < /tmp/nxui-export.sig
-    if [ ! -s "$LAB/recipes.txt" ] || [ "$SIG" != "$OLD_SIG" ]; then
-        "$D/filmlab.sh" export > /tmp/nxui-export.log 2>&1 || exit 1
-        printf '%s\n' "$SIG" > /tmp/nxui-export.sig
+    if [ ! -s "$LAB/recipes.txt" ] || [ "$LAB/recipes.json" -nt "$LAB/recipes.txt" ]; then
+        SIG=$($BB cksum "$LAB/recipes.json") || exit 1
+        OLD_SIG=
+        [ ! -f /tmp/nxui-export.sig ] || read -r OLD_SIG < /tmp/nxui-export.sig
+        if [ ! -s "$LAB/recipes.txt" ] || [ "$SIG" != "$OLD_SIG" ]; then
+            "$D/filmlab.sh" export > /tmp/nxui-export.log 2>&1 || exit 1
+            printf '%s\n' "$SIG" > /tmp/nxui-export.sig
+        fi
     fi
 fi
 if [ "$MODE" = menu ] && [ -z "$PAGE" ]; then
-    "$D/gen_menu.sh" >/dev/null 2>&1
+    # 仅在 gui_ini 缺失、模板更新、或模板确实含 %% 占位符时才跑 gen_menu.sh
+    # （纯内建读 6 行模板，零 fork；静态模板省掉每次开菜单 10+ 次进程开销）。
+    _need_gen=0
+    if [ ! -s "$D/gui_ini.NX500" ] || [ "$D/gui_tpl.NX500" -nt "$D/gui_ini.NX500" ]; then
+        _need_gen=1
+    elif [ -f "$D/gui_tpl.NX500" ]; then
+        while IFS= read -r _tl || [ -n "$_tl" ]; do
+            case "$_tl" in *%%*) _need_gen=1; break ;; esac
+        done < "$D/gui_tpl.NX500"
+    fi
+    [ "$_need_gen" = 1 ] && "$D/gen_menu.sh" >/dev/null 2>&1
+    unset _need_gen _tl
     # Bitrate/ramp menus are generated only when entered, without global sync.
 fi
 $BB killall -q mod_gui 2>/dev/null
+rm -f /tmp/nxui-close /tmp/nxui.ready
 export DISPLAY=:0
 export LC_ALL=C
 # fontconfig rescans every font to rebuild its cache when the cache directory is
@@ -205,6 +239,9 @@ if [ -f /mnt/mmc/nxui/keys.conf ] && [ ! -f "$NXS/keys.conf" ]; then
     $BB cp -f /mnt/mmc/nxui/keys.conf "$NXS/keys.conf" 2>/dev/null
 fi
 export NXUI_STATE_DIR=$NXS
+export NXUI_LUT_ORDER="$LUT_ORDER"
+export NXUI_LUT_CURRENT=/tmp/nx/lut/current
+export NXUI_PRESETS_PATH=/mnt/mmc/nxui/presets.txt
 # ★ 2026-11-20 方案 2b：两层滤镜装进同一个进程（LUT 层 + FilmLab 层），
 #   菜单页里点「LUT / FilmLab」是进程内换层，不再 `nxui.sh switch`。
 #   所以 LUT 列表必须**任何模式都准备**：菜单页随时可能切过去，只装一层
@@ -253,6 +290,14 @@ if [ ! -f "$LUV.stamp" ] || [ "$LOOKS/_vlog" -nt "$LUV.stamp" ]; then
         echo 'nxui.sh: lut.sh list --vlog 失败，V-Log 域将为空' >&2
     fi
 fi
+if [ "${_wake_after_sync:-0}" = 1 ]; then
+    _dpid=
+    IFS= read -r _dpid < /tmp/nxui.daemon.pid 2>/dev/null || :
+    if [ -n "${_dpid:-}" ] && kill -0 "$_dpid" 2>/dev/null; then
+        printf '%s %s\n' "$MODE" "${PAGE:-}" > /tmp/nxui.cmd
+        kill -USR1 "$_dpid" 2>/dev/null && exit 0
+    fi
+fi
 set -- --root "$D" --recipes "$LAB/recipes.txt" --engine "$D/filmlab.sh" \
        --lut-recipes "$LU.rec" --lut-engine "$D/lut.sh" \
        --lut-recipes-vlog "$LUV.rec"
@@ -261,6 +306,8 @@ if [ "$MODE" = menu ]; then set -- "$@" --menu "${PAGE:-gui_ini.NX500}"; fi
 if [ "$MODE" = lut ]; then set -- "$@" --tab lut; fi
 if [ "$MODE" = filmlab ]; then set -- "$@" --tab pw; fi
 if [ "$MODE" = demo ]; then set -- "$@" --dry-run; else set -- "$@" --live; fi
+# 常驻模式仅用于交互真机入口（无额外参数且非 demo），测试/截图/计时仍单次退出。
+if [ "$MODE" != demo ] && [ -z "$EXTRAS" ]; then set -- "$@" --daemon; fi
 # 透传参数放在最后追加：上面所有 set -- 都重建整个参数表，提前塞进去会被冲掉。
 if [ -n "$EXTRAS" ]; then
     for x in $EXTRAS; do set -- "$@" "$x"; done

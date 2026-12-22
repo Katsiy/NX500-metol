@@ -1,19 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""make_en.py -- 从 nxui.c 生成英文源码 out/nxui_en.c（只替换字符串字面量）。
+"""make_en.py -- 从 NXUI C 模块生成英文源码 out/en/*.c（只替换字符串字面量）。
 
 为什么用"生成"而不是在源码里加 #ifdef：
-  * nxui.c 有 135 条用户可见中文，散在 700 行里，改 #ifdef 会污染每一处；
+  * UI 模块散落百余条用户可见中文，改 #ifdef 会污染每一处；
   * 生成器能机械校验"是否还有漏翻的中文"，翻译单独放 i18n/en.json，改文案不动 C；
   * 注释里的中文不受影响（只替换带引号的字面量）。
 
-★ 2026-11-27：扫描器改为先遮蔽注释，再找字面量。
-  旧版是"全文找引号对"，注释里举例的 "<文字>\\t<秒>" 也会被当成待翻译条目，
-  每加一条带引号的注释就要在 en.json 里凭空补一条翻译。现在注释里的引号
-  一律不参与替换（与上面"注释保留中文"的承诺一致）。
-
 用法：
-  python3 make_en.py            # 生成 out/nxui_en.c 并报告
+  python3 make_en.py            # 生成 out/en/*.c 并报告
   python3 make_en.py --check    # 只检查覆盖率，不写文件
 """
 import json
@@ -22,9 +17,16 @@ import re
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
-SRC = HERE / "nxui.c"
+SRCS = [
+    "nxui.c",
+    "nxui_focus.c",
+    "nxui_favorites.c",
+    "nxui_presets.c",
+    "nxui_input.c",
+    "nxui_render.c",
+]
 TABLE = HERE / "i18n" / "en.json"
-OUT = HERE / "out" / "nxui_en.c"
+OUT_DIR = HERE / "out" / "en"
 
 CJK = re.compile("[\u4e00-\u9fff]")
 LIT = re.compile(r'"((?:[^"\\]|\\.)*)"')
@@ -39,10 +41,7 @@ def escape(s: str) -> str:
 
 
 def mask_comments(src: str) -> str:
-    """把 // 与 /* */ 注释整段换成空格（换行保留），长度与原文一一对应。
-
-    字符串与字符字面量原样跳过，所以 "http://x" 或单引号不会把扫描带偏。
-    """
+    """把 // 与 /* */ 注释整段换成空格（换行保留），长度与原文一一对应。"""
     out = list(src)
     i, n = 0, len(src)
     while i < n:
@@ -76,13 +75,10 @@ def mask_comments(src: str) -> str:
     return "".join(out)
 
 
-def main() -> int:
-    src = SRC.read_text(encoding="utf-8")
-    table = json.loads(TABLE.read_text(encoding="utf-8"))
-
-    # 注释先遮蔽：长度不变，所以下面可以直接用 match 的偏移去切原文。
+def translate_file(name: str, table: dict, missing: list, used: set) -> str:
+    src = (HERE / name).read_text(encoding="utf-8")
     masked = mask_comments(src)
-    missing, used, out = [], set(), []
+    out = []
     prev = 0
 
     def repl(m: re.Match) -> str:
@@ -90,7 +86,7 @@ def main() -> int:
         if not CJK.search(text):
             return m.group(0)
         if text not in table:
-            missing.append((text, masked[: m.start()].count("\n") + 1))
+            missing.append((name, text, masked[: m.start()].count("\n") + 1))
             return m.group(0)
         used.add(text)
         return '"' + escape(table[text]) + '"'
@@ -102,33 +98,42 @@ def main() -> int:
     out.append(src[prev:])
     out_text = "".join(out)
 
-    if missing:
-        print("!! 缺翻译 %d 条：" % len(missing))
-        for s, line in missing:
-            print("    nxui.c:%d  %s" % (line, s))
-        return 2
-
-    # 断言：剩下的 CJK 只允许出现在注释里（注释保留中文，不影响编译产物）
-    rest = mask_comments(out_text)                    # 注释换空格
-    rest = LIT.sub('""', rest)                        # 字面量换空串
+    rest = mask_comments(out_text)
+    rest = LIT.sub('""', rest)
     if CJK.search(rest):
         hit = CJK.search(rest)
         line = rest[: hit.start()].count("\n") + 1
-        print("!! 第 %d 行仍有字面量外的中文（多半是新加的字符串没进 en.json）" % line)
-        return 3
+        raise RuntimeError(f"!! {name}:{line} 仍有字面量外的中文")
+    return out_text
+
+
+def main() -> int:
+    table = json.loads(TABLE.read_text(encoding="utf-8"))
+    missing, used = [], set()
+    outputs = {}
+    for name in SRCS:
+        outputs[name] = translate_file(name, table, missing, used)
+
+    if missing:
+        print("!! 缺翻译 %d 条：" % len(missing))
+        for fname, s, line in missing:
+            print("    %s:%d  %s" % (fname, line, s))
+        return 2
 
     unused = sorted(set(table) - used)
-    print("替换 %d 条；表内未用 %d 条" % (len(used), len(unused)))
+    print("替换 %d 条（%d 个文件）；表内未用 %d 条" % (len(used), len(SRCS), len(unused)))
     for s in unused[:10]:
         print("   未用:", s)
 
     if "--check" in sys.argv:
         return 0
 
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text("/* 由 make_en.py 从 nxui.c 生成，勿手改。文案见 i18n/en.json */\n" + out_text,
-                   encoding="utf-8")
-    print("已写:", OUT)
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    for name, out_text in outputs.items():
+        dst = OUT_DIR / name
+        dst.write_text(f"/* 由 make_en.py 从 {name} 生成，勿手改。文案见 i18n/en.json */\n" + out_text,
+                       encoding="utf-8")
+    print("已写:", OUT_DIR)
     return 0
 
 

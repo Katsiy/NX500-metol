@@ -9,7 +9,6 @@ cb=$(/opt/usr/nx-ks/gbr)
 [[ $cb > "" ]] && cb=$cb"Mbps" || cb="NotSupported"
 sed -e "s/\${Pro4K}/"$Pro4K"/" -e "s/\${ProHD}/"$ProHD"/"  -e "s/\${Hq4K}/"$Hq4K"/" -e "s/\${HqHD}/"$HqHD"/" -e "s/\${HqVGA}/"$HqVGA"/"  -e "s/\${cb}/"$cb"/" /opt/usr/nx-ks/gui_br.tp >  /tmp/gui_br.NX500
 sed -e "s/\${Pro4K}/"$Pro4K"/" -e "s/\${ProHD}/"$ProHD"/"  -e "s/\${Hq4K}/"$Hq4K"/" -e "s/\${HqHD}/"$HqHD"/" -e "s/\${HqVGA}/"$HqVGA"/"  -e "s/\${cb}/"$cb"/" /opt/usr/nx-ks/gui_br_NX1.tp >  /tmp/gui_br.NX1
-sync;sync;sync
 ########################################################################################
 for i in "${tii[@]}"; do if [[ $i == "p_1="* ]]; then p_1=${i:4}; fi; done
 for i in "${tii[@]}"; do if [[ $i == "p_2="* ]]; then p_2=${i:4}; fi; done
@@ -30,5 +29,4 @@ for i in "${tii[@]}"; do if [[ $i == "p_7="* ]]; then p_7=${i:4}; fi; done
 sed -e "s/\${p_1}/"$p_1"/" -e "s/\${p_2}/"$p_2"/" -e "s/\${p_3}/"$p_3"/" -e "s/\${p_4}/"$p_4"/" -e "s/\${p_5}/"$p_5"/" -e "s/\${p_6}/"$p_6"/" -e "s/\${p_7}/"$p_7"/"  -e "s/\${p}/"500"/" /opt/usr/nx-ks/gui_ramp_ov.tp > /tmp/gui_ramp.NX500
 sed -e "s/\${p_1}/"$p_1"/" -e "s/\${p_2}/"$p_2"/" -e "s/\${p_3}/"$p_3"/" -e "s/\${p_4}/"$p_4"/" -e "s/\${p_5}/"$p_5"/" -e "s/\${p_6}/"$p_6"/" -e "s/\${p_7}/"$p_7"/"  -e "s/\${p}/"1"/" /opt/usr/nx-ks/gui_ramp_ov.tp > /tmp/gui_ramp.NX1
 ##############################################
-sync;sync;sync
 exit

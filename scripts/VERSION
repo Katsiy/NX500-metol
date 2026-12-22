@@ -1,6 +1,6 @@
 Metol（米吐尔）— Samsung NX (DRIMe5 / Tizen) enhancement & research project
 
-version        1.16.0              （双语 × 双固件变体：原厂包 / Reframe 包，各 CN+EN）
+version        2.0                 （双语 × 双固件变体：原厂包 / Reframe 包，各 CN+EN）
 repo           https://github.com/WApaperplane/NX500-metol
 branch         nxwa（仓库默认分支）
 upstream       https://github.com/ottokiksmaler/nx500_nx1_modding   ★ GitHub fork parent（实测）

@@ -9,5 +9,5 @@ checkbox|DC → FHD|res_DCHD.sh
 checkbox|VGA → UHD|res_VGAUHD.sh
 checkbox|VGA → DC 4K|res_VGADC.sh
 
-button|返回|@/opt/usr/nx-ks/gui_video_res.NX500
+button|返回|@/opt/usr/nx-ks/gui_video.NX500
 button|取消|/opt/usr/nx-ks/gui_exit.sh

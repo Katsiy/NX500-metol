@@ -31,7 +31,6 @@ VGA-HQ) /opt/usr/nx-ks/pokemon hq5 $br; /opt/usr/nx-ks/pokemon hq6 $br; systemct
 *)
 ;;
 esac
-sync;sync;sync
 /opt/usr/nx-ks/br_up.sh
 /opt/usr/nx-ks/popup_timeout  " [ Bitrates Updated  ] " 2
 killall -q mod_gui

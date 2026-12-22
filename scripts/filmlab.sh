@@ -937,6 +937,7 @@ neutral)
   #   "只改运行时"这个说法在 A2 直推面前不成立。
   pw_lock && pw_preenter_custom1 || exit 1
   if pw_direct 100 100 100 10 10 10 10 --yes; then
+    rm -f "${PW_CACHE%/*}/current" 2>/dev/null
     log "neutral -> 100/100/100 10/10/10/10 pre=$PREENTER"
     echo "✓ neutral (100/100/100 10/10/10/10)"
     exit 0
@@ -1093,6 +1094,7 @@ apply)
       SAVED="saved"
     fi
   fi
+  printf '%s\n' "$REC" > "${PW_CACHE%/*}/current" 2>/dev/null
   log "apply $REC -> slot$SLOT enum$ENUM reload=$RELOAD mode=$RELOAD2 pw=$PWSTAT pre=${PREENTER:-none} $SAVED"
   # ★ --fast 出口（10-10）：菜单路径 —— 只回一行结果，不做回读/判据（那 ~15 个进程省掉）
   if [ "$FAST" = "1" ]; then

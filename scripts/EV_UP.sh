@@ -7,7 +7,6 @@ if [ $(/bin/grep ^NX500$ /etc/version.info) = "NX500" -a $(/bin/grep ^1.12$ /etc
 	[[ $t1 = $t2  ]] && 
 	$(  /opt/usr/nx-ks/popup_timeout  " [  profile loading...  ] " 1 \&
 	prefman load_file 0 /sdcard/presets/preset0_up1
-	sync;sync;sync;
 	dm=$(st cap capdtm getusr DIALMODE);  dm=( $dm )
 	dm=${dm[2]}
 	case "$dm" in

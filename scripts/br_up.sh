@@ -21,5 +21,5 @@ brr+="$(/opt/usr/nx-ks/pokemonche hq5 $HqVGA) "
 brr+="$(/opt/usr/nx-ks/pokemonche hq6 $HqVGA) "
 #
 sed -e "s/\${envbr}/$envbr/" -e "s/\${brr}/$brr/" -e "s/\${s}/"$s\ "/"  /opt/usr/nx-ks/init_auto.tp >  /opt/usr/nx-ks/auto/a_init.sh
-sync;sync;sync
+sync
 exit

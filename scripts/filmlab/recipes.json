@@ -731,7 +731,7 @@
         "CONTRAST": 13
     },
     "pentax_vibrant": {
-        "label": "宾得 鮮やか",
+        "label": "宾得 鲜やか",
         "R_COLOR": 101,
         "G_COLOR": 100,
         "B_COLOR": 101,
@@ -751,7 +751,7 @@
         "CONTRAST": 14
     },
     "pentax_bleach": {
-        "label": "宾得 銀残し",
+        "label": "宾得 银残し",
         "R_COLOR": 99,
         "G_COLOR": 100,
         "B_COLOR": 102,

@@ -728,10 +728,13 @@ strength)
     [ "$pct" -le 100 ] || die "percent must be 0..100"
     need_tools
     [ -n "$MIX" ] && [ -x "$MIX" ] || die "missing lutmix.arm (looked in $TD and /mnt/mmc/lut)"
-    # 0 端 = 原厂 A17（白点 206,207,240）。没有 dump 过就退到 identity，
-    # 并在输出里说明——identity 是 255 白点，拉到 0% 会比平时更冷更亮。
+    # 0 端 = 原厂 A17（白点 206,207,240）。优先使用卡上 _stock_A17.bin，
+    # 缺失时自动从 A17 内存槽读到 tmpfs 缓存（零 SD 卡写入），仅失败时退回 identity。
     if [ -f "$LAB/_stock_A17.bin" ]; then
         base=$LAB/_stock_A17.bin
+        base_label=stock
+    elif [ -s "$ST/stock_A17.bin" ] || { $BB mkdir -p "$ST" && "$SLOTW" read "$STOCK_SLOT" "$ST/stock_A17.bin" > "$ST/stock.log" 2>&1 && $BB grep -q 'SLOT dumped' "$ST/stock.log"; }; then
+        base=$ST/stock_A17.bin
         base_label=stock
     else
         base=$ST/identity.bin
@@ -743,13 +746,24 @@ strength)
         echo "WARN no _stock_A17.bin; 0% uses identity (colder/brighter than factory)"
         echo "HINT run: sh $0 stock"
     fi
-    ta=$(table_of "$name") || die "cannot resolve: $name"
+    if [ -f "$LAB/$name.bin" ] && [ ! -f "$LAB/$name.cube" ]; then
+        ta=$LAB/$name.bin
+    elif [ -f "$LAB/_vlog/$name.bin" ] && [ ! -f "$LAB/$name.cube" ]; then
+        ta=$LAB/_vlog/$name.bin
+    else
+        ta=$(table_of "$name") || die "cannot resolve: $name"
+    fi
     $BB mkdir -p "$ST" "$PD"
-    perm=$((pct * 10))
-    "$MIX" "$base" "$ta" "$perm" "$ST/mix.bin" > "$ST/mix.log" 2>&1 \
-        || { cat "$ST/mix.log"; die "lutmix failed"; }
-    $BB grep -q '=== done ===' "$ST/mix.log" || { cat "$ST/mix.log"; die "lutmix not confirmed"; }
-    commit_table "strength:${name}@${pct}%($base_label)" "$ST/mix.bin"
+    if [ "$pct" -eq 0 ]; then
+        # 0% 直接热切原厂基线表，免跑 lutmix 且无需走重型 lut.sh off 拆建登记表
+        commit_table "strength:${name}@0%($base_label)" "$base"
+    else
+        perm=$((pct * 10))
+        "$MIX" "$base" "$ta" "$perm" "$ST/mix.bin" > "$ST/mix.log" 2>&1 \
+            || { cat "$ST/mix.log"; die "lutmix failed"; }
+        $BB grep -q '=== done ===' "$ST/mix.log" || { cat "$ST/mix.log"; die "lutmix not confirmed"; }
+        commit_table "strength:${name}@${pct}%($base_label)" "$ST/mix.bin"
+    fi
     ;;
 
 # 双 LUT 各自强度：两张表各有一个强度，但落到表上只有一步 ——
@@ -924,7 +938,13 @@ apply)
     valid_name "$name" || die "bad name"
     need_tools
     [ -d "$LAB" ] || die "no $LAB"
-    table=$(table_of "$name") || die "not found: $name (.cube or .bin)"
+    if [ -f "$LAB/$name.bin" ] && [ ! -f "$LAB/$name.cube" ]; then
+        table=$LAB/$name.bin
+    elif [ -f "$LAB/_vlog/$name.bin" ] && [ ! -f "$LAB/$name.cube" ]; then
+        table=$LAB/_vlog/$name.bin
+    else
+        table=$(table_of "$name") || die "not found: $name (.cube or .bin)"
+    fi
     commit_table "$name" "$table"
     ;;
 

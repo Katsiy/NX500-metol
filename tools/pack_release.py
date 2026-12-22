@@ -70,8 +70,18 @@ EN_PANEL = ('scripts/nxui/nxui_en.arm', 'scripts/nxui/nxui.arm')
 #   这三项 ⇒ 走到 else 分支打一行 Usage 就 return 2，面板一次都没起来。
 #   症状是「双击 EV 没反应、没有菜单可卸载」，而打包脚本当时只检查文件在不在。
 EN_PANEL_ARGS = (b'--lut-recipes', b'--lut-engine', b'--lut-recipes-vlog', b'--tab')
-EN_PANEL_SRC = ['test_server/nxui/nxui.c', 'test_server/nxui/nxui_model.c',
-                'test_server/nxui/nxui_services.c', 'test_server/nxui/i18n/en.json']
+EN_PANEL_SRC = [
+    'test_server/nxui/nxui_internal.h',
+    'test_server/nxui/nxui.c',
+    'test_server/nxui/nxui_focus.c',
+    'test_server/nxui/nxui_favorites.c',
+    'test_server/nxui/nxui_presets.c',
+    'test_server/nxui/nxui_input.c',
+    'test_server/nxui/nxui_render.c',
+    'test_server/nxui/nxui_model.c',
+    'test_server/nxui/nxui_services.c',
+    'test_server/nxui/i18n/en.json',
+]
 
 
 def check_en_panel():
@@ -131,7 +141,11 @@ def collect(variant='factory'):
                     or p.startswith('metol-extensions/log117-reframe-v170/')
                 ):
                     continue
-                if variant == 'reframe' and p.startswith('metol-extensions/log117/'):
+                if variant == 'reframe' and (
+                    p.startswith('metol-extensions/log117/')
+                    or p.startswith('scripts/nx-rc/wifi/bin/')
+                    or p.startswith('scripts/nx-rc/wifi/modules/')
+                ):
                     continue
                 if EXCLUDE_FILE_RE.search(fn):
                     continue

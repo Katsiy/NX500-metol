@@ -1,4 +1,4 @@
-button|Resolution|@/opt/usr/nx-ks/gui_video_res.NX500
+button|Resolution|@/opt/usr/nx-ks/gui_res.NX500
 button|Video Bitrate|@/tmp/gui_br.NX500
 button|V-Log Curve|@/opt/usr/nx-ks/gui_vlog.NX500
 

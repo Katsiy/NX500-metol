@@ -6,9 +6,10 @@
 #define NXUI_PATH 512
 #define NXUI_DEBOUNCE_MS 150
 /* LUT 模式专用：一次 apply 要写 19,712 B 槽再触发一次 DMA 装载（过渡约一帧），
- * 逐格落地会让快速滑动变成连续闪屏。等用户停手 450 ms 再落一次。
+ * 逐格落地会让快速滑动变成连续闪屏。热切快路径已落地，停手 280 ms 落地兼顾跟手与流畅。
  * FILMLAB 的 PW 预览不写槽、只是标量直推，保持 150 ms 才跟手。 */
-#define NXUI_LUT_DEBOUNCE_MS 450
+#define NXUI_LUT_DEBOUNCE_MS 280
+#define NXUI_LUT_STRENGTH_DEBOUNCE_MS 280
 struct nx_recipe { char key[64], label[192]; int value[7]; };
 struct nx_item { int checkbox; char label[192], command[512]; };
 struct nx_queue {

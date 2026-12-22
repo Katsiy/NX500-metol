@@ -23,9 +23,10 @@ OUT = HERE / "out"
 INPUT = Path(os.environ.get("NXUI_TEST_INPUT") or (OUT / "test_input"))
 
 TOP_Y = 20          # 顶栏行中心
-TAB_LUT_X = 78       # [LUT 132..] 起点 12、宽 132 ⇒ 12..144
-TAB_FILMLAB_X = 228  # [LUT 132][FILMLAB 152] 起点 12、间距 8 ⇒ FILMLAB 152..304
-BTN_MENU_X = 507     # 菜单 444..570
+TAB_LUT_X = 76       # [LUT 128] x=12..140, 中心 76
+TAB_FILMLAB_X = 205  # [FILMLAB 114] x=148..262, 中心 205
+TAB_PRESET_X = 320   # [预设 100] x=270..370, 中心 320
+BTN_MENU_X = 544     # [菜单 104] x=492..596, 中心 544
 ROW0_X, ROW1_Y = 180, 60   # 菜单页第一项（2 列 × 3 行，行高 55）
 
 
@@ -67,8 +68,8 @@ def run_layers(prefix, env, label):
                 time.sleep(.05)
             else:
                 raise AssertionError("menu did not load\n" + log.read_text())
-            # 菜单页高度：3×4 网格改造（8a12fe7）后固定 292，不再是 2 列时代的 336。
-            assert "panel=720x292" in log.read_text(), log.read_text()
+            # 菜单页高度：按实际条目数紧凑排布，最低 208（不再固定 292）。
+            assert "panel=720x208" in log.read_text(), log.read_text()
 
             def click(x, y, ms="40"):
                 subprocess.run([str(INPUT), "click", str(x), str(y), ms],
@@ -109,28 +110,36 @@ def run_layers(prefix, env, label):
             text = log.read_text()
             assert "LAYER pw entries=2" in text, text[-600:]
 
-            # 2b. 单击 WiFi / AEL 换层（2026-11-20 追加要求）
+            # 2b. 单击 WiFi / AEL 换层（三向循环：LUT -> PW -> PRESET -> LUT）
             #     WiFi = X keycode 223（有 keysym XF86Mail），AEL = 222/224 之一
             #     （键位表上是 NoSymbol）—— 两条路径都必须能换。
             def send_keycode(code):
                 subprocess.run([str(INPUT), "keycode", code],
                                env=env, check=True, timeout=6)
 
-            n_before = log.read_text().count("LAYER lut")
+            n_preset_before = log.read_text().count("LAYER preset")
             send_keycode("223")
             for _ in range(60):
-                if log.read_text().count("LAYER lut") > n_before: break
+                if log.read_text().count("LAYER preset") > n_preset_before: break
                 time.sleep(.05)
             text = log.read_text()
-            assert text.count("LAYER lut") > n_before, ("WiFi 键没换层", text[-600:])
+            assert text.count("LAYER preset") > n_preset_before, ("WiFi 键没切到预设层", text[-600:])
 
-            n_before = log.read_text().count("LAYER pw")
+            n_lut_before = log.read_text().count("LAYER lut")
             send_keycode("222")
             for _ in range(60):
-                if log.read_text().count("LAYER pw") > n_before: break
+                if log.read_text().count("LAYER lut") > n_lut_before: break
                 time.sleep(.05)
             text = log.read_text()
-            assert text.count("LAYER pw") > n_before, ("AEL 键没换层", text[-600:])
+            assert text.count("LAYER lut") > n_lut_before, ("AEL 键没切到 LUT 层", text[-600:])
+
+            n_pw_before = log.read_text().count("LAYER pw")
+            send_keycode("223")
+            for _ in range(60):
+                if log.read_text().count("LAYER pw") > n_pw_before: break
+                time.sleep(.05)
+            text = log.read_text()
+            assert text.count("LAYER pw") > n_pw_before, ("WiFi 键没切回 PW 层", text[-600:])
 
             # 3. 「菜单」回进来时那一页，不是 gui_ini
             click(BTN_MENU_X, TOP_Y)

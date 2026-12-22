@@ -37,7 +37,11 @@ def main():
                 subprocess.run(['gcc', '-std=c99', '-O0', '-I'+str(HERE),
                                 '-I'+str(OUT/'deps/usr/include'),
                                 '-I'+str(OUT/'deps/usr/include/freetype2'),
-                                str(HERE/'test_engine_argv.c'), str(HERE/'nxui_model.c'),
+                                str(HERE/'test_engine_argv.c'),
+                                str(HERE/'nxui_focus.c'), str(HERE/'nxui_favorites.c'),
+                                str(HERE/'nxui_presets.c'), str(HERE/'nxui_input.c'),
+                                str(HERE/'nxui_render.c'),
+                                str(HERE/'nxui_model.c'),
                                 str(HERE/'nxui_services.c'), '-o', str(work/'argv-test'),
                                 '-L'+str(OUT/'deps/usr/lib/x86_64-linux-gnu'),
                                 '-l:libX11.so.6', '-l:libXft.so.2', '-l:libfontconfig.so.1',
@@ -104,7 +108,7 @@ def main():
                     (OUT / f'navigation-{name}.log').write_text(logfile.read_text())
                     records.append(dict(case=name, clicks=len(steps), result='PASS'))
 
-                # Production order: root -> video -> resolution -> other mappings.
+                # Production order: root -> video -> resolution mappings.
                 for name, binary, root, arm in [
                     ('host-zh', OUT/'nxui', REPO/'scripts', False),
                     ('arm-zh', REPO/'scripts/nxui/nxui.arm', REPO/'scripts', True),
@@ -112,9 +116,7 @@ def main():
                 ]:
                     exercise(name, binary, root, 'gui_ini.NX500', [
                         (360, 105, 'gui_video.NX500 items='),
-                        (125, 55, 'gui_video_res.NX500 items='),
-                        (360, 105, 'gui_res.NX500 items=8'),
-                        (360, 20, 'gui_video_res.NX500 items='),
+                        (125, 55, 'gui_res.NX500 items=8'),
                         (360, 20, 'gui_video.NX500 items='),
                         (360, 20, 'gui_ini.NX500 items=6'),
                         (590, 105, 'gui_network.NX500 items=5'),
@@ -123,24 +125,24 @@ def main():
                         (360, 20, 'gui_ini.NX500 items=6'),
                     ], arm=arm, theme='native')
                     exercise(name + '-keys', binary, root, 'gui_ini.NX500', [
-                        ('key', 'Down', 'MENU_CURSOR index=1'),
-                        ('key', 'Down', 'MENU_CURSOR index=2'),
                         ('key', 'Down', 'MENU_CURSOR index=3'),
-                        ('key', 'Down', 'MENU_CURSOR index=4'),
+                        ('key', 'Right', 'MENU_CURSOR index=4'),
                         ('key', 'Return', 'gui_video.NX500 items='),
-                        ('key', 'Down', 'MENU_CURSOR index=1'),
+                        ('key', 'Right', 'MENU_CURSOR index=1'),
+                        ('key', 'Left', 'MENU_CURSOR index=0'),
+                        ('key', 'Return', 'gui_res.NX500 items=8'),
+                        ('key', 'Down', 'MENU_CURSOR index=3'),
                         ('key', 'Up', 'MENU_CURSOR index=0'),
-                        ('key', 'Return', 'gui_video_res.NX500 items='),
                         ('key', 'Escape', 'gui_video.NX500 items='),
                         ('key', 'Escape', 'gui_ini.NX500 items=6'),
                     ], arm=arm, theme='native')
 
-                exercise('shared-vlog', OUT/'nxui', REPO/'scripts', 'gui_evwifi.NX500', [
+                exercise('shared-vlog', OUT/'nxui', REPO/'scripts', 'gui_video.NX500', [
                     (590, 55, 'gui_vlog.NX500 items='),
-                    (360, 20, 'gui_evwifi.NX500 items='),
+                    (360, 20, 'gui_video.NX500 items='),
                 ])
                 exercise('direct-submenu', OUT/'nxui', REPO/'scripts', 'gui_res.NX500', [
-                    (360, 20, 'gui_video_res.NX500 items='),
+                    (360, 20, 'gui_video.NX500 items='),
                 ])
 
                 fixture = work/'pages'

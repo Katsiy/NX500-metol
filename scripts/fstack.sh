@@ -8,5 +8,4 @@
 CFG=/mnt/mmc/scripts/focus_stack.cfg
 mkdir -p /mnt/mmc/scripts 2>/dev/null
 [ -f "$CFG" ] || printf '10\n6\n' > "$CFG" 2>/dev/null
-renice -n +10 -p $(pgrep di-camera-app)
-nice -n -10 /opt/usr/nx-ks/focus_stack "$CFG" &
+nice -n +5 /opt/usr/nx-ks/focus_stack "$CFG" &

@@ -28,7 +28,7 @@
 D=/opt/usr/nx-ks
 BB=$D/busybox
 
-if [ -x "$D/nxui.sh" ] && "$D/nxui.sh" available; then
+if [ -x "$D/nxui.sh" ] && [ -x "$D/nxui/nxui.arm" ] && [ ! -f "$D/nxui/disabled" ]; then
     "$D/nxui.sh" lut
     exit $?
 fi

@@ -5,7 +5,5 @@ nx_rec_start() {
     /usr/bin/st app nx record start >/dev/null 2>&1 && return 0
     /usr/bin/st key click rec
 }
-renice -n -10 -p $$
 nx_rec_start
 sleep 0.5
-renice -n +10 -p $(pgrep di-camera-app)

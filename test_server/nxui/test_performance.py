@@ -36,6 +36,7 @@ def run_performance(prefix, env, label):
             assert match, text
             rendered, elapsed, wakeups, blits, draw_ms = map(int, match.groups())
             assert elapsed < 4000, text  # a burst must not postpone the lifetime deadline
+            # Steady 10Hz (100ms) pacing across all events (no 25Hz dial burst starvation on single-core NX500).
             assert rendered + blits <= elapsed // 100 + 2, text
             if event in ("motion", "idle", "expose"): assert rendered == 1, text
             if event == "idle": assert wakeups <= 4, text

@@ -152,10 +152,9 @@ def run_lut_interaction(prefix, env, label):
             else:
                 raise AssertionError("UI did not initialize\n" + log.read_text())
             envs = dict(env, DISPLAY=env["DISPLAY"])
-            # LUT 面板没有 PW 分量行，但仍有一行滚动条：四列同上 168px 宽，
-            # 按钮行 y ≈ 123..149。"还原原厂"是第三列（LUT 多了"保存并关闭"，
-            # 列序：上一个 / 保存并关闭 / 还原原厂 / 下一个）。
-            subprocess.run([str(INPUT), "click", "448", "136", "60"], env=envs, check=True, timeout=5)
+            # LUT 浏览态 6 格底栏（y=144..170，中心 y=157）：
+            # ‹(35) / 仅收藏(128) / 原厂对比(265) / 保留并关闭(416) / 还原原厂(577) / ›(685)
+            subprocess.run([str(INPUT), "click", "577", "157", "60"], env=envs, check=True, timeout=5)
             deadline = time.time() + 4
             while time.time() < deadline:
                 lines = calls.read_text().splitlines() if calls.exists() else []
@@ -163,11 +162,11 @@ def run_lut_interaction(prefix, env, label):
                 time.sleep(.05)
             lines = calls.read_text().splitlines() if calls.exists() else []
             assert lines and lines[-1].startswith("off"), (lines, log.read_text()[-600:])
-            # 滚动条拖动：LUT 面板滚动条在 y≈102..118（轨道 12..708，滑块宽 30）。
+            # 滚动条拖动：统一布局下滚动条在 y=123..139（中心 y=131，轨道 12..708，滑块宽 30）。
             # 拖到 480px ⇒ 比例 (480-27)/(696-30)=0.68 ⇒ 第 5 项（0 基），
             # 共 8 项。只发 press/release 的 click 测不出 motion 链；
             # 只断言"变了"也测不出"松手位置才是终点"（10Hz 会合并中间帧）。
-            subprocess.run([str(INPUT), "drag", "20", "110", "480", "110", "10"],
+            subprocess.run([str(INPUT), "drag", "20", "131", "480", "131", "10"],
                            env=envs, check=True, timeout=8)
             deadline = time.time() + 5
             while time.time() < deadline:
@@ -177,7 +176,7 @@ def run_lut_interaction(prefix, env, label):
             lines = calls.read_text().splitlines() if calls.exists() else []
             assert lines and lines[-1] == "apply look05", (lines, log.read_text()[-600:])
             # 点轨道任意位置也应跳过去（触摸屏上比拖更常用）：680px ⇒ 第 7 项。
-            subprocess.run([str(INPUT), "click", "680", "110", "60"], env=envs, check=True, timeout=5)
+            subprocess.run([str(INPUT), "click", "680", "131", "60"], env=envs, check=True, timeout=5)
             deadline = time.time() + 5
             while time.time() < deadline:
                 lines = calls.read_text().splitlines() if calls.exists() else []

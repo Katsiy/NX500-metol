@@ -9,14 +9,14 @@ An enhancement mod for the **Samsung NX500 / NX1** (Tizen / DRIMe5), built on th
 
 > 中文版见 [README.md](README.md)
 
-**Latest 1.16.0** — bilingual × two firmware variants, four packages per release:
+**Latest 2.0** — bilingual × two firmware variants, four packages per release:
 
 | Package | Target firmware | Notes |
 |---|---|---|
-| `Metol-1.16.0.zip` | **stock 1.12** (unmodified app / p7) | Chinese |
-| `Metol-1.16.0-EN.zip` | stock 1.12 | English menus / NXUI panel / README |
-| `Metol-1.16.0-reframe.zip` | **Reframe V1.53–V1.70 flashed** | Chinese, ships dual gamma closures for V1.53/V1.58 and V1.70 (auto-selected) |
-| `Metol-1.16.0-reframe-EN.zip` | Reframe V1.53–V1.70 | English |
+| `Metol-2.0.zip` | **stock 1.12** (unmodified app / p7) | Chinese |
+| `Metol-2.0-EN.zip` | stock 1.12 | English menus / NXUI panel / README |
+| `Metol-2.0-reframe.zip` | **Reframe V1.53–V1.70 flashed** | Chinese, ships dual gamma closures for V1.53/V1.58 and V1.70 (auto-selected) |
+| `Metol-2.0-reframe-EN.zip` | Reframe V1.53–V1.70 | English |
 
 ### Working with Reframe Firmware
 
@@ -25,7 +25,11 @@ Metol supports both **stock Samsung 1.12** and community **Reframe firmware (V1.
 - **Clean split of responsibilities**: Eye-AF (Portrait6 / EyeAF) and native menu hooks are now implemented directly in **Reframe firmware**, so as of 1.15.12 Metol **no longer bundles Portrait6/EyeAF** in release packages (reducing both zip size and camera internal flash usage). Metol focuses on the NXUI 3D LUT / FilmLab panel, `pwfast` rapid previews, V-Log curve controls, SSH, 5 GHz Wi-Fi, and high-speed wireless album downloads.
 - **Auto-detection & conflict guard**: if `/usr/lib/libnx500_native_features.so` exists, the camera runs Reframe — use the `-reframe` package; otherwise use the stock package. `install.sh` and `gamma-log117-install.sh` auto-detect both the variant and the `di-camera-app` fingerprint (`log117-reframe` for V1.53/V1.58, `log117-reframe-v170` for V1.70) and reject mismatched closures (`VARIANT_MISMATCH`, logged to `/tmp/nx-ks-gamma.log`; a wrong choice cannot brick the camera). `reframe-color-check.sh` verifies Reframe's native Picture Wizard LUT switch before Metol applies a LUT or FilmLab look, and `nxwifi.sh` delegates to Reframe's version-matched `/usr/lib/nx500-gallery/bin/` Wi-Fi helpers.
 
-### Highlights in 1.16.0
+### Highlights in 2.0
+
+- **NXUI color workflow & visual redesign**: unified `LUT` / `FILMLAB` / `Presets` tabs with favorites filtering, 10%-step dial strength control (0% hot-switches to stock A17 baseline), temporary factory compare (`Compare` / `Resume`), and 8 combo preset slots (saving actual camera-active state, full `blend` parameters, and atomic writes); refined dark charcoal hierarchy with distinct primary and danger-styled reset actions, and split `nxui.c` into modular `focus` / `favorites` / `presets` / `input` / `render` units.
+- **Daemon wakeup & hardware interaction hardening**: `nxui.arm --daemon` fast wake, deferred EV-key focus handoff with synthetic release fallback, mechanical dial debounce, in-flight strength coalescing, and Phase 1 / Phase 2 regression suites.
+- **Script & menu cleanup**: removed legacy FilmLab pages, discovery scripts, and redundant wrappers.
 
 - **Reframe V1.70 compatibility & major installer speedup**: adds dedicated `log117-reframe-v170` gamma closure for Reframe V1.70's `di-camera-app` (`0x336c27bb`) with automatic fingerprint dispatch so `vlog.sh` / V-Log works out of the box; `nxwifi.sh` delegates to Reframe's native Wi-Fi binaries; rewrites `payload-sync.sh` (native GNU batch checksum diff + atomic rename only for changed/new files) and batches `chmod` & `sha256sum -c` verification in `install.sh` / `gamma-log117-install.sh` — measured on NX500 (464 files): **2.15 s** fresh sync, **1.16 s** incremental no-op sync (vs 12.3 s+ previously), and **8×** faster gamma verification (0.79 s → 0.10 s).
 - **Remote controller daemon v2 (`nx-remote-controller-daemon`)** (#5): 100% backward-compatible drop-in upgrade adding NEON-accelerated MJPEG live view (**17–21 fps** at 720×480, **21–25 fps** at 360×240), 26× zlib-compressed OSD mirror (fixing the original `osd.c` stack overflow), single-request JSON DCIM listing + zero-decode `.JPG`/`.SRW` RAW thumbnail & 1616×1080 preview slicing, plus `/api/v1/caps`, whitelisted HTTP LUT control, and validated time sync (ready for clients like [NXConnectForNX500](https://github.com/Katsiy/NXConnectForNX500)).

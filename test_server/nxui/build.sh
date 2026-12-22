@@ -4,15 +4,16 @@ cd "$(dirname "$0")"
 RF=${NXUI_ROOTFS:-/opt/nxks2/rootfs-112}
 MODE=${1:-all}
 mkdir -p out
-# en / arm-en：先从 nxui.c 生成 out/nxui_en.c（文案见 i18n/en.json），再编英文二进制。
+# en / arm-en：先从 UI 模块源码生成 out/en/*.c（文案见 i18n/en.json），再编英文二进制。
 # 两个二进制同源同逻辑，只有字符串不同；EN 包在打包时把 nxui_en.arm 换成 nxui.arm。
-SRC=nxui.c
+UI_SRCS=(nxui.c nxui_focus.c nxui_favorites.c nxui_presets.c nxui_input.c nxui_render.c)
 ARM_OUT=out/nxui.arm
 ARM_INSTALL=nxui.arm
 case "$MODE" in
     en|arm-en)
         python3 make_en.py || exit 1
-        SRC=out/nxui_en.c
+        UI_SRCS=(out/en/nxui.c out/en/nxui_focus.c out/en/nxui_favorites.c
+                 out/en/nxui_presets.c out/en/nxui_input.c out/en/nxui_render.c)
         ARM_OUT=out/nxui_en.arm
         ARM_INSTALL=nxui_en.arm
         MODE=arm
@@ -23,7 +24,8 @@ INC="$PWD/out/deps/usr/include"
 COMMON=(-std=c99 -O0 -Wall -Wextra -Wno-unused-function -Wno-unused-parameter
     -I"$PWD" -I"$INC" -I"$INC/freetype2" -fno-stack-protector)
 if [ "$MODE" != arm ]; then
-    gcc "${COMMON[@]}" "$SRC" nxui_model.c nxui_services.c -o out/nxui -Lout/deps/usr/lib/x86_64-linux-gnu \
+    gcc "${COMMON[@]}" "${UI_SRCS[@]}" nxui_model.c nxui_services.c -o out/nxui \
+        -Lout/deps/usr/lib/x86_64-linux-gnu \
         -l:libX11.so.6 -l:libXft.so.2 -l:libfontconfig.so.1 -l:libfreetype.so.6
     gcc -std=c99 -O0 -Wall -Wextra -Werror nxui_model.c test_model.c -o out/test_model
     out/test_model
@@ -36,7 +38,7 @@ if [ "$MODE" != host ]; then
         -U_FILE_OFFSET_BITS -D_FILE_OFFSET_BITS=32 -mfloat-abi=soft -fno-pic -no-pie \
         -nostdlib -nostartfiles -Wl,-e,_start -Wl,--dynamic-linker=/lib/ld-linux.so.3 \
         -Wl,--allow-shlib-undefined -Wl,-rpath-link,"$RF/usr/lib" -Wl,-rpath-link,"$RF/lib" \
-        "$SRC" nxui_model.c nxui_services.c ../filmlab/src/crt0_arm.S \
+        "${UI_SRCS[@]}" nxui_model.c nxui_services.c ../filmlab/src/crt0_arm.S \
         "$RF/usr/lib/libX11.so.6" "$RF/usr/lib/libXft.so.2" "$RF/usr/lib/libfontconfig.so.1" \
         "$RF/lib/libc-2.13.so" "$RF/lib/librt.so.1" -lgcc -o "$ARM_OUT"
     arm-linux-gnueabi-readelf -d "$ARM_OUT" > out/needed.txt

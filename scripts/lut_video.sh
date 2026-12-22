@@ -48,9 +48,9 @@ on|start)
     case "$camera" in ''|*[!0-9]*) echo 'ERR expected one camera process'; exit 1;; esac
     $B mkdir -p "$STATE" || exit 1
     if [ -x /usr/bin/setsid ]; then
-        /usr/bin/setsid "$BIN" watch "$camera" "$seconds" > "$LOG" 2>&1 < /dev/null 9>&- &
+        /usr/bin/setsid "$B" nice -n 15 "$BIN" watch "$camera" "$seconds" > "$LOG" 2>&1 < /dev/null 9>&- &
     elif [ -x "$B" ]; then
-        "$B" setsid "$BIN" watch "$camera" "$seconds" > "$LOG" 2>&1 < /dev/null 9>&- &
+        "$B" setsid "$B" nice -n 15 "$BIN" watch "$camera" "$seconds" > "$LOG" 2>&1 < /dev/null 9>&- &
     else
         echo 'ERR setsid is missing'; exit 1
     fi

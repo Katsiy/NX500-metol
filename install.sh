@@ -144,7 +144,7 @@ fi
 #   这些才是装机后真正要跑的东西。漏 chmod => "装完了但没反应"。
 #   现改为对 /opt/usr/nx-ks 下所有普通文件补位(chmod +x 对普通文件无害)。
 for _d in /opt/usr/nx-ks /opt/usr/nx-ks/dropbear /opt/usr/nx-ks/nx-rc /opt/usr/nx-ks/nx-rc/thumb /opt/usr/nx-ks/dicam /opt/usr/nx-ks/nxui /opt/usr/nx-ks/lut \
-          /opt/usr/nx-ks/nx-rc/wifi /opt/usr/nx-ks/nx-rc/wifi/bin /opt/usr/nx-ks/nx-rc/video /opt/usr/nx-ks/nx-rc/video/bin; do
+          /opt/usr/nx-ks/nx-rc/wifi /opt/usr/nx-ks/nx-rc/wifi/bin; do
     [ -d "$_d" ] || continue
     set --
     for _f in "$_d"/*; do
@@ -162,15 +162,25 @@ unset _d _f
 mkdir -p /mnt/mmc/scripts /sdcard/presets 2>/dev/null
 [ -f /mnt/mmc/scripts/focus_stack.cfg ] || printf '10\n6\n' > /mnt/mmc/scripts/focus_stack.cfg 2>/dev/null
 
-# ---- ★ FilmLab（NX500 专属）：配方库种子 + 菜单生成（2026-10-08 加入）----
+# ---- ★ FilmLab（NX500 专属）：配方库种子与子集字体缺字修复 ----
 #   配方库在 SD 卡（/mnt/mmc/filmlab/recipes.json，插卡即可编辑，加配方不用改代码）
 #   内部留只读种子（/opt/usr/nx-ks/filmlab/recipes.json，随 scripts/ 同步而来）
 #   ★ 只在 SD 卡还没有配方库时复制 —— 绝不覆盖用户改过的配方
-#   ★ 菜单由 mkgui 从配方库现场生成（幂等）；引擎缺失时整体跳过
+#   ★ 幂等把老卡配方里的非 GB2312 繁体字 鮮/銀 换成 鲜/银，防止 nxui 启动降级加载 10.7 MB 原厂字体
+#   ★ 顺手清理已下线的旧菜单与废弃二进制目录
+rm -f /opt/usr/nx-ks/gui_video_res.NX500 /opt/usr/nx-ks/poker /opt/usr/nx-ks/res_25k.sh \
+      /opt/usr/nx-ks/EV_AEL.community.sh /opt/usr/nx-ks/filmlab_page.sh \
+      /opt/usr/nx-ks/gui_filmlab*.NX500 /opt/usr/nx-ks/gui_tc.NX500 /opt/usr/nx-ks/gui_evwifi.NX500 2>/dev/null
+rm -rf /opt/usr/nx-ks/_removed /opt/usr/nx-ks/discovery /opt/usr/nx-ks/nx-rc/video 2>/dev/null
 if /bin/grep -q '^NX500$' /etc/version.info && [ -x /opt/usr/nx-ks/filmlab.sh ]; then
     mkdir -p /mnt/mmc/filmlab 2>/dev/null
     [ -f /mnt/mmc/filmlab/recipes.json ] || cp -f /opt/usr/nx-ks/filmlab/recipes.json /mnt/mmc/filmlab/recipes.json 2>/dev/null
-    /opt/usr/nx-ks/filmlab.sh mkgui >/dev/null 2>&1
+    for _rf in /mnt/mmc/filmlab/recipes.json /mnt/mmc/filmlab/recipes.txt; do
+        if [ -f "$_rf" ] && /opt/usr/nx-ks/busybox grep -q -E '鮮|銀' "$_rf" 2>/dev/null; then
+            /opt/usr/nx-ks/busybox sed -i -e 's/鮮/鲜/g' -e 's/銀/银/g' "$_rf" 2>/dev/null || true
+        fi
+    done
+    unset _rf
 fi
 
 # ---- ★ Log117 gamma 引擎（V-Log 曲线）随包安装（2026-11-28 加入）----

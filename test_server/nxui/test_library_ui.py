@@ -35,15 +35,14 @@ esac
 exit 0
 '''
 
-# LUT 面板的固定行位（720x208）：
-#   y=20 顶栏（padding 8 + 行高 24/2）· y=60 滤镜条 · y=110 滚动条/强度滑杆
-#   y=133 按钮行
-STRIP_Y, BAR_Y, BTN_Y, TOP_Y = 60, 110, 133, 20
+# 统一滤镜三页签的固定行位（720x208）：
+#   y=20 顶栏 · y=67 滤镜条 · y=131 滚动条/强度滑杆 · y=157 按钮行
+STRIP_Y, BAR_Y, BTN_Y, TOP_Y = 67, 131, 157, 20
 COL1, COL2, COL3, COL4 = 96, 272, 448, 624
-# 2026-11-20 方案 2b：顶栏改成五格 [LUT 132][FILMLAB 152][混合 124][菜单 126][关闭 126]，
-# 起点 x=12、间距 8 ⇒ 混合在 312..436，中心 374（旧布局的 540 现在落在「菜单」上，
-# 点下去会把面板切回菜单页，第二条 blend 永远不会发生）。
-TOP_MIX_X = 374
+# LUT 编辑态 5 列（132.8px each）：删除 / ★ 收藏 / ‹ 左移 / 右移 › / 完成
+EDIT_DEL, EDIT_FAV, EDIT_LEFT, EDIT_RIGHT, EDIT_DONE = 78, 219, 360, 501, 642
+# 顶栏 6 格 [LUT 128][FILMLAB 114][预设 100][混合 106][菜单 104][关闭 104]：混合中心 431
+TOP_MIX_X = 431
 
 
 def run_library_ui(prefix, env, label):
@@ -115,12 +114,12 @@ def run_library_ui(prefix, env, label):
             time.sleep(.5)
 
             before = calls.read_text() if calls.exists() else ""
-            send("click", str(COL1), str(BTN_Y), "30")     # 第一次只提示
+            send("click", str(EDIT_DEL), str(BTN_Y), "30")     # 第一次只提示
             time.sleep(.4)
             after_one = calls.read_text() if calls.exists() else ""
             assert after_one == before, "第一次点删除就调用了引擎：%r" % after_one
 
-            send("click", str(COL1), str(BTN_Y), "30")     # 第二次才真删
+            send("click", str(EDIT_DEL), str(BTN_Y), "30")     # 第二次才真删
             dels = wait_calls("del ", 1)
             assert len(dels) == 1, "应有且只有一次 del：%r" % dels
             gone = dels[0].split()[1]
@@ -130,11 +129,11 @@ def run_library_ui(prefix, env, label):
             left = names.read_text().split()
             assert gone not in left and len(left) == 4, left
 
-            send("click", str(COL2), str(BTN_Y), "30")     # 左移
+            send("click", str(EDIT_LEFT), str(BTN_Y), "30")    # 左移
             moves = wait_calls("move ", 1)
             assert moves[-1].split()[2] == "up", moves
 
-            send("click", str(COL4), str(BTN_Y), "30")     # 完成
+            send("click", str(EDIT_DONE), str(BTN_Y), "30")    # 完成
             time.sleep(.4)
 
             # ── 2. 混合态：设为A / 设为B / 滑杆调焦点 / 应用 ──
